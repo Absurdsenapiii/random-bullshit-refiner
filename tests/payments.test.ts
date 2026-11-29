@@ -471,6 +471,62 @@ test('demo: card payments through Stripe still work when switched on', async () 
   assert.equal((await api('POST', '/api/watermark/checkout', { method: 'paypal' })).json.url, null, 'already paid: nothing to start');
 });
 
+test('demo: scan-to-pay QR shows the watermark, unlocks on "I\'ve paid", and survives a reload', async () => {
+  const store = new Map<string, string>();
+  const g = globalThis as { sessionStorage?: unknown };
+  const saved = g.sessionStorage;
+  g.sessionStorage = { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => void store.set(k, String(v)), removeItem: (k: string) => void store.delete(k) };
+  try {
+    backend.setPaymentEndpoint('');
+    backend.setPaymentQr(true);
+    assert.equal((await api('GET', '/api/session')).json.features.watermark, true);
+    assert.deepEqual((await api('GET', '/api/watermark')).json, {
+      enabled: true,
+      removed: false,
+      text: 'Refined by Buni Industries',
+      price: 'S$1',
+      methods: ['qr'],
+      qrPayee: 'Central Grading Bank Of Singapore - Suntec',
+    });
+    await api('PATCH', '/api/workspace', { dumpText: readFileSync(fileURLToPath(new URL('../examples/candidate-riley-notes.txt', import.meta.url)), 'utf8'), contact: { name: 'Riley Morgan', email: '', phone: '', location: '', links: '' } });
+    await api('POST', '/api/refine');
+    await api('POST', '/api/generate', { documents: 'resume' });
+    for (const f of ['md', 'txt', 'json', 'docx']) assert.match(await exportText(f), /Refined by Buni Industries/, `${f} is watermarked before payment`);
+    // No automatic checkout exists in QR-only mode.
+    assert.equal((await api('POST', '/api/watermark/checkout', { method: 'qr' })).status, 404);
+
+    const v = (await api('POST', '/api/watermark/qr-paid')).json;
+    assert.equal(v.removed, true);
+    assert.deepEqual(v.methods, []);
+    assert.equal(store.get('rbr.paid'), 'qr', 'only a marker is kept, nothing about the payment');
+    for (const f of ['md', 'txt', 'json', 'docx']) assert.doesNotMatch(await exportText(f), /Refined by Buni/, `${f} is clean after "I've paid"`);
+
+    // A reload (fresh backend state) restores the unlock from this tab's session storage.
+    backend.setPaymentQr(true);
+    assert.equal((await api('GET', '/api/watermark')).json.removed, false);
+    await backend.restorePaidState();
+    assert.equal((await api('GET', '/api/watermark')).json.removed, true);
+
+    // With the QR switched off there is nothing to confirm.
+    backend.setPaymentQr(false);
+    assert.equal((await api('POST', '/api/watermark/qr-paid')).status, 404);
+  } finally {
+    g.sessionStorage = saved;
+    backend.setPaymentQr(false);
+  }
+});
+
+test('demo: QR and automatic payments can be offered together', async () => {
+  backend.setPaymentEndpoint(workerUrl);
+  backend.setPaymentQr(true);
+  try {
+    assert.deepEqual((await api('GET', '/api/watermark')).json.methods, ['grab', 'stripe', 'qr']);
+  } finally {
+    backend.setPaymentQr(false);
+    backend.setPaymentEndpoint('');
+  }
+});
+
 test('demo: never opens a payment link that is not on Grab or Stripe', async () => {
   const rogue = http.createServer((req, res) => {
     res.writeHead(200, { 'content-type': 'application/json', 'access-control-allow-origin': '*' });

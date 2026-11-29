@@ -99,7 +99,11 @@ nothing you type or upload is sent anywhere, and nothing is saved.
 When payments are switched on for that site, exported documents carry a small
 "Refined by Buni Industries" line, which you can remove for S$1:
 
-- You pay on **Grab's** own page (GrabPay) or **Stripe's** own checkout page
+- **By QR:** you scan the site's GrabPay/PayNow QR code with your own Grab,
+  PayLah! or banking app and pay there. The website is not involved in that
+  payment at all and learns nothing about it; pressing *I've paid* removes the
+  line (on trust), and the tab only remembers that you pressed it.
+- **On a payment page (if offered):** you pay on **Grab's** own page (GrabPay) or **Stripe's** own checkout page
   (card, PayNow and similar). Their privacy policies apply to what you enter
   there.
 - RBR's payment service (a small Cloudflare Worker) only starts the payment

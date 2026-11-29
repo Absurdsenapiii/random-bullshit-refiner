@@ -29,8 +29,10 @@ jobs:
       - run: npm ci --no-audit --no-fund
       - run: npm run build:pages
         env:
-          # Payment worker URL (repository variable RBR_PAY_URL). Unset = no watermark, no payments.
+          # Payment worker URL (repository variable RBR_PAY_URL). Unset = no automatic payments.
           VITE_RBR_PAY_URL: ${{ vars.RBR_PAY_URL }}
+          # Scan-to-pay GrabPay/PayNow QR (client/pay/). On unless the repository variable RBR_PAY_QR is "off".
+          VITE_RBR_PAY_QR: ${{ vars.RBR_PAY_QR || 'on' }}
       - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v5
         with:

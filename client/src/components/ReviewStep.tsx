@@ -97,9 +97,20 @@ export function ReviewStep({ back }: { back: () => void }) {
   // ---------------------------------------------------------------- watermark (hosted demo only)
   const [wm, setWm] = useState<WatermarkView | null>(null);
   const [paying, setPaying] = useState<{ id: string; url: string; method: PayMethod } | null>(null);
+  const [showQr, setShowQr] = useState(false);
   useEffect(() => {
     if (session.features.watermark) api.watermark().then(setWm).catch(() => undefined);
   }, [session.features.watermark]);
+
+  const confirmQrPaid = async () => {
+    try {
+      setWm(await api.watermarkQrPaid());
+      setShowQr(false);
+      toast('ok', 'Watermark removed for this session. Thank you for supporting RBR!');
+    } catch (e) {
+      reportError(e);
+    }
+  };
 
   const checkPayment = useCallback(async () => {
     if (!paying) return;
@@ -327,6 +338,39 @@ export function ReviewStep({ back }: { back: () => void }) {
                           </button>
                         </p>
                       </>
+                    ) : showQr && wm.methods.includes('qr') ? (
+                      <div className="qr-pay">
+                        <img className="qr-img" src={`${import.meta.env.BASE_URL}pay/grab-paynow-qr.svg`} width={196} height={196} alt={`QR code to pay ${wm.price} with GrabPay or PayNow`} />
+                        <div className="qr-steps">
+                          <ol className="small">
+                            <li>
+                              Open <strong>Grab</strong>, <strong>PayLah!</strong> or your bank's app (<strong>PayNow</strong>) and scan this code.
+                            </li>
+                            <li>
+                              Type in <strong>{wm.price}</strong> as the amount and pay.{wm.qrPayee ? ` The payee shows as "${wm.qrPayee}".` : ''}
+                            </li>
+                            <li>
+                              Come back here and press <strong>I've paid</strong>.
+                            </li>
+                          </ol>
+                          <p className="muted small">
+                            On this phone?{' '}
+                            <a href={`${import.meta.env.BASE_URL}pay/grab-paynow-card.jpg`} download="RBR-pay-QR.jpg">
+                              Save the QR
+                            </a>
+                            , then pick it from your gallery in the app's scanner.
+                          </p>
+                          <div className="row">
+                            <Button onClick={() => void confirmQrPaid()} icon={<I.check />}>
+                              I've paid {wm.price}
+                            </Button>
+                            <button type="button" className="linkish" onClick={() => setShowQr(false)}>
+                              Cancel
+                            </button>
+                          </div>
+                          <p className="muted small">QR payments go straight from your app to Grab, so this page can't see them: removing the line works on trust. Thank you for keeping it fair!</p>
+                        </div>
+                      </div>
                     ) : (
                       <>
                         <p className="small">
@@ -335,24 +379,39 @@ export function ReviewStep({ back }: { back: () => void }) {
                         {wm.methods.length === 0 ? (
                           <p className="muted small">Payments are unavailable right now. Try again in a little while.</p>
                         ) : (
-                          <>
-                            <div className="row">
-                              {wm.methods.includes('grab') && (
-                                <Button onClick={() => void startPayment('grab')} icon={<I.sparkle />}>
-                                  Pay {wm.price} with GrabPay
-                                </Button>
-                              )}
-                              {wm.methods.includes('stripe') && (
-                                <Button variant={wm.methods.includes('grab') ? 'ghost' : undefined} onClick={() => void startPayment('stripe')} icon={wm.methods.includes('grab') ? undefined : <I.sparkle />}>
-                                  {wm.methods.includes('grab') ? 'Card, PayNow and more' : `Remove it for ${wm.price}`}
-                                </Button>
-                              )}
-                            </div>
-                            <p className="muted small">
-                              {wm.methods.includes('grab') ? "GrabPay is paid on Grab's own page" : "You pay on Stripe's own page"}
-                              {wm.methods.includes('stripe') && wm.methods.includes('grab') ? ", card and PayNow on Stripe's" : ''}, in a new tab. Your résumé never leaves this tab; the payment service only learns that a payment was made.
-                            </p>
-                          </>
+                          (() => {
+                            const hasGrab = wm.methods.includes('grab');
+                            const hasStripe = wm.methods.includes('stripe');
+                            const hasQr = wm.methods.includes('qr');
+                            return (
+                              <>
+                                <div className="row">
+                                  {hasGrab && (
+                                    <Button onClick={() => void startPayment('grab')} icon={<I.sparkle />}>
+                                      Pay {wm.price} with GrabPay
+                                    </Button>
+                                  )}
+                                  {hasQr && (
+                                    <Button variant={hasGrab ? 'ghost' : undefined} onClick={() => setShowQr(true)} icon={hasGrab ? undefined : <I.sparkle />}>
+                                      {hasGrab ? 'Scan a QR instead' : `Scan to pay ${wm.price}`}
+                                    </Button>
+                                  )}
+                                  {hasStripe && (
+                                    <Button variant={hasGrab || hasQr ? 'ghost' : undefined} onClick={() => void startPayment('stripe')} icon={hasGrab || hasQr ? undefined : <I.sparkle />}>
+                                      {hasQr ? 'Pay by card' : hasGrab ? 'Card, PayNow and more' : `Remove it for ${wm.price}`}
+                                    </Button>
+                                  )}
+                                </div>
+                                {hasQr && !hasGrab && <p className="muted small">GrabPay, PayLah! or any banking app with PayNow.</p>}
+                                {(hasGrab || hasStripe) && (
+                                  <p className="muted small">
+                                    {hasGrab ? "GrabPay is paid on Grab's own page" : "Cards are paid on Stripe's own page"}
+                                    {hasStripe && hasGrab ? ", card and PayNow on Stripe's" : ''}, in a new tab. Your résumé never leaves this tab; the payment service only learns that a payment was made.
+                                  </p>
+                                )}
+                              </>
+                            );
+                          })()
                         )}
                       </>
                     )}

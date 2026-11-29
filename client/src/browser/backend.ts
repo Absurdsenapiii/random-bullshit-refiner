@@ -102,7 +102,7 @@ const INSTALL_HINT = 'The browser demo only includes the offline demo rules. Ins
 
 export const WATERMARK = 'Refined by Buni Industries';
 const PRICE_LABEL = 'S$1';
-type PayMethod = 'grab' | 'stripe';
+type PayMethod = 'grab' | 'stripe' | 'qr';
 const GRAB_ID = /^[A-Za-z0-9]{32}$/;
 const STRIPE_ID = /^cs_(test|live)_[A-Za-z0-9]{10,200}$/;
 // Only ever send people to Grab's or Stripe's own pages.
@@ -116,6 +116,16 @@ try {
 } catch {
   payUrl = '';
 }
+// Scan-to-pay QR: the merchant's own GrabPay/PayNow SGQR. Payments go from the
+// visitor's Grab, PayLah! or banking app straight to Grab, so nothing can tell
+// this page that a payment happened: the visitor's "I've paid" unlocks it, on trust.
+export const QR_PAYEE = 'Central Grading Bank Of Singapore - Suntec';
+let payQr = false;
+try {
+  payQr = String(import.meta.env.VITE_RBR_PAY_QR ?? '') === 'on';
+} catch {
+  payQr = false;
+}
 let watermarkRemoved = false;
 let payMethods: PayMethod[] | null = null;
 
@@ -126,7 +136,14 @@ export function setPaymentEndpoint(url: string) {
   payMethods = null;
 }
 
-const watermarkFor = () => (payUrl && !watermarkRemoved ? WATERMARK : '');
+/** Tests (and nothing else) switch the scan-to-pay QR on or off. */
+export function setPaymentQr(on: boolean) {
+  payQr = on;
+  watermarkRemoved = false;
+}
+
+const paymentsOn = () => Boolean(payUrl) || payQr;
+const watermarkFor = () => (paymentsOn() && !watermarkRemoved ? WATERMARK : '');
 
 function rememberPaid(id: string) {
   try {
@@ -164,14 +181,15 @@ async function checkPaid(id: string): Promise<boolean> {
 
 /** On load: a payment made earlier in this tab survives a reload (only the payment reference is kept). */
 export async function restorePaidState(): Promise<void> {
-  if (!payUrl) return;
+  if (!paymentsOn()) return;
   let id: string | null = null;
   try {
     id = sessionStorage.getItem('rbr.paid');
   } catch {
     id = null;
   }
-  if (id) await checkPaid(id).catch(() => false);
+  if (id === 'qr') watermarkRemoved = payQr;
+  else if (id && payUrl) await checkPaid(id).catch(() => false);
 }
 
 /** Which ways to pay the worker has switched on (asked once; retried later if the worker was unreachable). */
@@ -189,7 +207,8 @@ async function loadPayMethods(): Promise<PayMethod[]> {
 }
 
 async function watermarkView() {
-  return { enabled: !!payUrl, removed: watermarkRemoved, text: WATERMARK, price: PRICE_LABEL, methods: watermarkRemoved ? [] : await loadPayMethods() };
+  const methods: PayMethod[] = watermarkRemoved ? [] : [...(await loadPayMethods()), ...(payQr ? (['qr'] as const) : [])];
+  return { enabled: paymentsOn(), removed: watermarkRemoved, text: WATERMARK, price: PRICE_LABEL, methods, ...(payQr ? { qrPayee: QR_PAYEE } : {}) };
 }
 
 // ---------------------------------------------------------------- heavy features, loaded on demand
@@ -381,7 +400,7 @@ const routes: [string, RegExp, Handler][] = [
       authRequired: false,
       authenticated: true,
       version: APP_VERSION,
-      features: { localOcr: true, encryptedKeyStorage: false, projectStorage: false, demoProvider: true, maxUploadMb: 10, browserDemo: true, watermark: !!payUrl },
+      features: { localOcr: true, encryptedKeyStorage: false, projectStorage: false, demoProvider: true, maxUploadMb: 10, browserDemo: true, watermark: paymentsOn() },
     }),
   ],
   ['POST', /^\/api\/auth\/(login|logout)$/, () => ({ ok: true, csrfToken: s.csrf })],
@@ -518,7 +537,7 @@ const routes: [string, RegExp, Handler][] = [
     async (body) => {
       if (!payUrl) throw new HttpError(404, 'not_available', 'Payments are not set up on this site.');
       if (watermarkRemoved) return { ...(await watermarkView()), url: null, id: null };
-      const methods = await loadPayMethods();
+      const methods = (await loadPayMethods()).filter((m) => m !== 'qr');
       const asked = (body as { method?: unknown })?.method;
       const method = asked === undefined ? methods[0] : methods.find((m) => m === asked);
       if (!method) throw new HttpError(503, 'payment_unavailable', 'That way of paying is not available right now. Try again later.');
@@ -538,6 +557,17 @@ const routes: [string, RegExp, Handler][] = [
       if (!payUrl) throw new HttpError(404, 'not_available', 'Payments are not set up on this site.');
       const id = String((body as { id?: unknown })?.id ?? '');
       await checkPaid(id);
+      return watermarkView();
+    },
+  ],
+  [
+    'POST',
+    /^\/api\/watermark\/qr-paid$/,
+    () => {
+      // Scan-to-pay QR: nobody can confirm the payment to this page, so the visitor's word unlocks it.
+      if (!payQr) throw new HttpError(404, 'not_available', 'QR payments are not set up on this site.');
+      watermarkRemoved = true;
+      rememberPaid('qr');
       return watermarkView();
     },
   ],

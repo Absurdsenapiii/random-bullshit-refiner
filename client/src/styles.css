@@ -1479,6 +1479,35 @@ textarea.dump {
 .wm-box p {
   margin: 0;
 }
+.qr-pay {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  align-items: flex-start;
+  width: 100%;
+}
+.qr-img {
+  /* Scanners need dark-on-light with a quiet zone, whatever the theme. */
+  flex: none;
+  width: 196px;
+  height: 196px;
+  padding: 6px;
+  border-radius: 12px;
+  background: #fff;
+  image-rendering: pixelated;
+}
+.qr-steps {
+  display: grid;
+  gap: 8px;
+  flex: 1 1 220px;
+  min-width: 0;
+}
+.qr-steps ol {
+  margin: 0;
+  padding-left: 1.2em;
+  display: grid;
+  gap: 4px;
+}
 
 .paper-section {
   position: relative;

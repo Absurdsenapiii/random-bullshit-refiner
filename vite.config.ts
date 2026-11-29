@@ -53,6 +53,18 @@ function copyOcrAssets(outDir: string): Plugin {
   };
 }
 
+// The scan-to-pay QR (the merchant's own Grab/PayNow SGQR, in client/pay/) ships only when switched on.
+function copyPayQr(outDir: string): Plugin {
+  return {
+    name: 'rbr-copy-pay-qr',
+    apply: 'build',
+    closeBundle() {
+      mkdirSync(join(outDir, 'pay'), { recursive: true });
+      for (const f of ['grab-paynow-qr.svg', 'grab-paynow-card.jpg']) copyFileSync(here(`./client/pay/${f}`), join(outDir, 'pay', f));
+    },
+  };
+}
+
 // GitHub Pages cannot send security headers, so the demo carries its policy in a meta tag.
 // 'wasm-unsafe-eval' lets the OCR engine compile WebAssembly. The only other origin the page
 // may contact is the optional payment worker (VITE_RBR_PAY_URL), which never receives résumé data.
@@ -71,14 +83,17 @@ export default defineConfig(({ mode }) => {
   // Payment worker URL (hosted demo only). Unset = no watermark and no payments.
   const payUrl = pages ? (process.env.VITE_RBR_PAY_URL ?? '').trim() : '';
   if (payUrl && !/^https:\/\//.test(payUrl) && !/^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?/.test(payUrl)) throw new Error('VITE_RBR_PAY_URL must be an https:// URL');
+  // Scan-to-pay QR (hosted demo only): "on" shows the watermark with a GrabPay/PayNow QR to remove it.
+  const payQr = pages && (process.env.VITE_RBR_PAY_QR ?? '').trim().toLowerCase() === 'on' ? 'on' : '';
   return {
     root: here('./client'),
     base: pages ? '/random-bullshit-refiner/' : '/',
-    plugins: [react(), ...(pages ? [copyOcrAssets(outDir), pagesCsp(payUrl)] : [])],
+    plugins: [react(), ...(pages ? [copyOcrAssets(outDir), pagesCsp(payUrl), ...(payQr ? [copyPayQr(outDir)] : [])] : [])],
     define: {
       // "1" only in the static demo build; the normal build drops the in-browser backend entirely.
       'import.meta.env.VITE_RBR_BROWSER': JSON.stringify(pages ? '1' : ''),
       'import.meta.env.VITE_RBR_PAY_URL': JSON.stringify(payUrl),
+      'import.meta.env.VITE_RBR_PAY_QR': JSON.stringify(payQr),
     },
     build: {
       outDir,

@@ -1,8 +1,44 @@
 # S$1 watermark removal (hosted demo only)
 
 The hosted demo at https://absurdsenapiii.github.io/random-bullshit-refiner/
-can add a small grey line, **"Refined by Buni Industries"**, to exported
-documents. Visitors remove it for **S$1**:
+adds a small grey line, **"Refined by Buni Industries"**, to exported
+documents. Visitors remove it for **S$1**. Self-hosted copies of RBR never
+show the watermark.
+
+There are two ways to take the S$1. They can run side by side.
+
+| | Scan-to-pay QR (**on now**) | Automatic checkout (needs setup) |
+| --- | --- | --- |
+| How visitors pay | Scan your Grab merchant QR with **Grab, PayLah! or any banking app (PayNow)**, type S$1 | **GrabPay** on Grab's page (One-time Charge API) and/or **card, PayNow…** on Stripe Checkout |
+| Unlock | Visitor presses **I've paid** (on trust: a static QR cannot tell the site anything) | Automatic, once Grab or Stripe confirms |
+| Setup | None | Cloudflare Worker + Grab online-payment credentials and/or a Stripe key (below) |
+
+## Scan-to-pay QR (on now)
+
+The site shows your **Grab merchant SGQR** (GrabPay + PayNow, payee *Central
+Grading Bank Of Singapore - Suntec*). Payments go from the visitor's app
+straight into your GrabMerchant account, exactly as at a shop counter. The
+visitor then presses **I've paid S$1** and the line disappears for that tab.
+
+- `client/pay/grab-paynow-qr.svg`: the on-screen QR, re-drawn crisply from your
+  QR's exact payload (decoded and checked to be identical, payload unchanged:
+  the payer types the amount).
+- `client/pay/grab-paynow-card.jpg`: your Grab QR card, for visitors on a phone
+  ("Save the QR", then scan it from the gallery in their app).
+- The payee name shown in the steps is `QR_PAYEE` in `client/src/browser/backend.ts`.
+
+To **replace** the QR, swap those two files (keep the names) and update
+`QR_PAYEE`. To **turn it off**, set the repository variable `RBR_PAY_QR` to
+`off` (Settings → Secrets and variables → Actions → Variables) and re-run the
+Demo site workflow. Local builds only include it with `VITE_RBR_PAY_QR=on`.
+
+Payments appear under **Finance → Transactions** in the GrabMerchant portal.
+Add your bank account there (Store profile) so payouts can reach you.
+
+## Automatic checkout (optional)
+
+With the payment worker set up, visitors can also pay on Grab's or Stripe's
+own page and the site unlocks by itself:
 
 - **GrabPay**, paid directly to your **Grab merchant account** (Grab's
   One-time Charge API), and/or
@@ -11,10 +47,8 @@ documents. Visitors remove it for **S$1**:
 
 Each way to pay switches on by itself once its secrets are set, so you can run
 Grab only, Stripe only, or both. Visitors pay in a new tab; their work stays in
-the original tab, which unlocks by itself once Grab or Stripe confirms.
-
-Self-hosted copies of RBR never show the watermark. Until you finish the steps
-below, the live site has **no watermark at all**.
+the original tab, which unlocks by itself once Grab or Stripe confirms. Until
+you finish the steps below, only the QR is offered.
 
 ## How it works
 
@@ -162,7 +196,7 @@ to change.
 - To turn one way to pay off, delete its secrets
   (`npx wrangler secret delete GRAB_CLIENT_SECRET`, or `STRIPE_SECRET_KEY`).
   To turn the watermark off entirely, delete the `RBR_PAY_URL` repository
-  variable and re-run the Demo site workflow.
+  variable, set `RBR_PAY_QR` to `off`, and re-run the Demo site workflow.
 
 ## Development
 

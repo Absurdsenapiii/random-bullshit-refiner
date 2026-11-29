@@ -77,15 +77,18 @@ export interface OutboundPreview {
   notes: string[];
 }
 
-export type PayMethod = 'grab' | 'stripe';
+/** grab / stripe: automatic, through the payment worker. qr: scan-to-pay GrabPay/PayNow QR, unlocked on trust. */
+export type PayMethod = 'grab' | 'stripe' | 'qr';
 
 export interface WatermarkView {
   enabled: boolean;
   removed: boolean;
   text: string;
   price: string;
-  /** Ways to pay the payment service has switched on, preferred first. Empty while it is unreachable. */
+  /** Ways to pay that are switched on, preferred first. The worker's are missing while it is unreachable. */
   methods: PayMethod[];
+  /** Payee name the visitor's app shows for the QR. */
+  qrPayee?: string;
 }
 
 export interface ProjectSummary {
@@ -194,6 +197,7 @@ export const api = {
   watermark: () => call<WatermarkView>('GET', '/api/watermark'),
   watermarkCheckout: (method: PayMethod) => call<WatermarkView & { url: string | null; id: string | null; method?: PayMethod }>('POST', '/api/watermark/checkout', { method }),
   watermarkCheck: (id: string) => call<WatermarkView>('POST', '/api/watermark/check', { id }),
+  watermarkQrPaid: () => call<WatermarkView>('POST', '/api/watermark/qr-paid', {}),
 
   projects: () => call<{ enabled: boolean; encrypted: boolean; retentionDays: number; projects: ProjectSummary[] }>('GET', '/api/projects'),
   saveProject: (name: string, id?: string) => call<ProjectSummary>('POST', '/api/projects', id ? { name, id } : { name }),

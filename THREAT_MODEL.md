@@ -70,6 +70,8 @@ trusting household) on their own computer or private server.
 | P4b | Stolen Grab consent code | PKCE (S256) with a verifier only the worker can derive; the code is single-use at Grab | `payments.test.ts` |
 | P5 | Résumé data reaching the payment path | The payment calls carry no body data; the demo's CSP allows exactly one extra origin (the worker) | `static.test.ts` |
 | P6 | Someone removes the line by editing code | Accepted: RBR is open source; the watermark is a fair-play paywall, not DRM | n/a |
+| P7 | Pressing *I've paid* on the scan-to-pay QR without paying | Accepted: a static QR cannot report payments to a static site, so the QR option works on trust and says so | `payments.test.ts` |
+| P8 | A contribution swaps the QR so payments go elsewhere | The QR files (`client/pay/`) and `QR_PAYEE` change only through reviewed commits; the payee name shown in the steps lets payers spot a mismatch in their app | Manual review |
 
 ## Residual risks and non-goals
 
