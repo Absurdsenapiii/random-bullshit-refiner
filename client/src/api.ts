@@ -77,11 +77,15 @@ export interface OutboundPreview {
   notes: string[];
 }
 
+export type PayMethod = 'grab' | 'stripe';
+
 export interface WatermarkView {
   enabled: boolean;
   removed: boolean;
   text: string;
   price: string;
+  /** Ways to pay the payment service has switched on, preferred first. Empty while it is unreachable. */
+  methods: PayMethod[];
 }
 
 export interface ProjectSummary {
@@ -188,7 +192,7 @@ export const api = {
   },
 
   watermark: () => call<WatermarkView>('GET', '/api/watermark'),
-  watermarkCheckout: () => call<WatermarkView & { url: string | null; id: string | null }>('POST', '/api/watermark/checkout', {}),
+  watermarkCheckout: (method: PayMethod) => call<WatermarkView & { url: string | null; id: string | null; method?: PayMethod }>('POST', '/api/watermark/checkout', { method }),
   watermarkCheck: (id: string) => call<WatermarkView>('POST', '/api/watermark/check', { id }),
 
   projects: () => call<{ enabled: boolean; encrypted: boolean; retentionDays: number; projects: ProjectSummary[] }>('GET', '/api/projects'),

@@ -1,6 +1,10 @@
-# Cloudflare Worker for RBR watermark-removal payments.
-# Deploy: npx wrangler deploy        (from this folder, after `npx wrangler login`)
-# Secret: npx wrangler secret put STRIPE_SECRET_KEY
+# Cloudflare Worker for RBR watermark-removal payments (see README.md in this folder).
+# Deploy:  npx wrangler deploy        (from this folder, after `npx wrangler login`)
+# Secrets: set each one with `npx wrangler secret put <NAME>`; they never go in this file.
+#   GrabPay (your Grab merchant account): GRAB_PARTNER_ID, GRAB_PARTNER_SECRET,
+#                                         GRAB_CLIENT_ID, GRAB_CLIENT_SECRET, GRAB_MERCHANT_ID
+#   Card / PayNow (Stripe, optional):     STRIPE_SECRET_KEY
+# Each way to pay switches on by itself once its secrets are set.
 
 name = "rbr-payments"
 main = "worker.js"
@@ -10,5 +14,6 @@ workers_dev = true
 [vars]
 ALLOWED_ORIGINS = "https://absurdsenapiii.github.io"
 SITE_URL = "https://absurdsenapiii.github.io/random-bullshit-refiner/"
-PAYMENT_METHODS = "card,grabpay"
 PRICE_CENTS = "100"
+# "production" for real payments; "staging" while testing with Grab's sandbox credentials.
+GRAB_ENV = "production"

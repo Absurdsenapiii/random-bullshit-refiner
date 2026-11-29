@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { api } from '../api.ts';
-import type { WatermarkView } from '../api.ts';
+import type { PayMethod, WatermarkView } from '../api.ts';
 import { useApp } from '../state.tsx';
 import { Badge, Button, Empty, Notice, Segmented, Toggle } from '../ui.tsx';
 import { I, BunnyLogo } from '../icons.tsx';
@@ -96,7 +96,7 @@ export function ReviewStep({ back }: { back: () => void }) {
 
   // ---------------------------------------------------------------- watermark (hosted demo only)
   const [wm, setWm] = useState<WatermarkView | null>(null);
-  const [paying, setPaying] = useState<{ id: string; url: string } | null>(null);
+  const [paying, setPaying] = useState<{ id: string; url: string; method: PayMethod } | null>(null);
   useEffect(() => {
     if (session.features.watermark) api.watermark().then(setWm).catch(() => undefined);
   }, [session.features.watermark]);
@@ -121,7 +121,7 @@ export function ReviewStep({ back }: { back: () => void }) {
     const timer = window.setInterval(() => {
       if (Date.now() - started > 30 * 60_000) setPaying(null);
       else void checkPayment();
-    }, 3000);
+    }, 5000);
     window.addEventListener('focus', checkPayment);
     return () => {
       window.clearInterval(timer);
@@ -129,11 +129,11 @@ export function ReviewStep({ back }: { back: () => void }) {
     };
   }, [paying, checkPayment]);
 
-  const startPayment = async () => {
-    // Open the tab synchronously so pop-up blockers allow it; point it at Stripe once the session exists.
+  const startPayment = async (method: PayMethod) => {
+    // Open the tab synchronously so pop-up blockers allow it; point it at Grab or Stripe once the payment exists.
     const tab = window.open('about:blank', '_blank');
     try {
-      const r = await api.watermarkCheckout();
+      const r = await api.watermarkCheckout(method);
       setWm(r);
       if (r.removed || !r.url || !r.id) {
         tab?.close();
@@ -143,7 +143,7 @@ export function ReviewStep({ back }: { back: () => void }) {
         tab.opener = null;
         tab.location.href = r.url;
       }
-      setPaying({ id: r.id, url: r.url });
+      setPaying({ id: r.id, url: r.url, method });
     } catch (e) {
       tab?.close();
       reportError(e);
@@ -310,7 +310,8 @@ export function ReviewStep({ back }: { back: () => void }) {
                     ) : paying ? (
                       <>
                         <p className="small">
-                          <span className="spinner" aria-hidden="true" /> Finish paying in the Stripe tab (card or GrabPay). This page unlocks by itself when the payment goes through.
+                          <span className="spinner" aria-hidden="true" />{' '}
+                          {paying.method === 'grab' ? 'Finish paying in the Grab tab.' : 'Finish paying in the Stripe tab.'} This page unlocks by itself when the payment goes through.
                         </p>
                         <p className="small">
                           <a href={paying.url} target="_blank" rel="noopener noreferrer">
@@ -329,12 +330,30 @@ export function ReviewStep({ back }: { back: () => void }) {
                     ) : (
                       <>
                         <p className="small">
-                          Exports include a small "{wm.text}" line at the bottom.
+                          Exports include a small "{wm.text}" line at the bottom. Remove it for {wm.price}.
                         </p>
-                        <Button onClick={() => void startPayment()} icon={<I.sparkle />}>
-                          Remove it for {wm.price}
-                        </Button>
-                        <p className="muted small">Card or GrabPay, handled by Stripe in a new tab. Your résumé never leaves this tab; the payment service only learns that a payment was made.</p>
+                        {wm.methods.length === 0 ? (
+                          <p className="muted small">Payments are unavailable right now. Try again in a little while.</p>
+                        ) : (
+                          <>
+                            <div className="row">
+                              {wm.methods.includes('grab') && (
+                                <Button onClick={() => void startPayment('grab')} icon={<I.sparkle />}>
+                                  Pay {wm.price} with GrabPay
+                                </Button>
+                              )}
+                              {wm.methods.includes('stripe') && (
+                                <Button variant={wm.methods.includes('grab') ? 'ghost' : undefined} onClick={() => void startPayment('stripe')} icon={wm.methods.includes('grab') ? undefined : <I.sparkle />}>
+                                  {wm.methods.includes('grab') ? 'Card, PayNow and more' : `Remove it for ${wm.price}`}
+                                </Button>
+                              )}
+                            </div>
+                            <p className="muted small">
+                              {wm.methods.includes('grab') ? "GrabPay is paid on Grab's own page" : "You pay on Stripe's own page"}
+                              {wm.methods.includes('stripe') && wm.methods.includes('grab') ? ", card and PayNow on Stripe's" : ''}, in a new tab. Your résumé never leaves this tab; the payment service only learns that a payment was made.
+                            </p>
+                          </>
+                        )}
                       </>
                     )}
                   </div>

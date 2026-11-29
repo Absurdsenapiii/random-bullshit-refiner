@@ -63,10 +63,11 @@ trusting household) on their own computer or private server.
 
 | # | Threat | Mitigation | Test |
 | --- | --- | --- | --- |
-| P1 | Stripe secret key exposure | Key lives only in the Cloudflare Worker as a secret; the browser receives only a Checkout id and link; Stripe error bodies are not passed through | `payments.test.ts` |
-| P2 | Unlocking without paying | The worker confirms with Stripe that the session is paid, is in SGD and belongs to this product; made-up or foreign session ids do not unlock | `payments.test.ts` |
-| P3 | Other sites abusing the worker | CORS allowlist (`ALLOWED_ORIGINS`) on every route; preflight refused for other origins | `payments.test.ts` |
-| P4 | Phishing via a tampered checkout link | The browser opens only `https://checkout.stripe.com/` links | `payments.test.ts` |
+| P1 | Grab or Stripe secret exposure | Secrets live only in the Cloudflare Worker as Worker secrets; the browser receives only a payment id and link; Grab and Stripe error bodies are not passed through | `payments.test.ts` |
+| P2 | Unlocking without paying | The worker asks Grab (one-time-charge status, HMAC-signed) or Stripe (paid, SGD, this product) before reporting paid; made-up or foreign ids do not unlock | `payments.test.ts` |
+| P3 | Other sites abusing the worker | CORS allowlist (`ALLOWED_ORIGINS`) on every route the site calls; preflight refused for other origins. The Grab return route accepts only a state signed by the worker within the last hour, and redirects only to the fixed `SITE_URL` | `payments.test.ts` |
+| P4 | Phishing via a tampered payment link | The browser opens only Grab's consent page (`partner-api.grab.com` or its staging host) or `https://checkout.stripe.com/` | `payments.test.ts` |
+| P4b | Stolen Grab consent code | PKCE (S256) with a verifier only the worker can derive; the code is single-use at Grab | `payments.test.ts` |
 | P5 | Résumé data reaching the payment path | The payment calls carry no body data; the demo's CSP allows exactly one extra origin (the worker) | `static.test.ts` |
 | P6 | Someone removes the line by editing code | Accepted: RBR is open source; the watermark is a fair-play paywall, not DRM | n/a |
 

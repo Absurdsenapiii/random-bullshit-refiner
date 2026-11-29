@@ -144,12 +144,14 @@ Only do this if you need RBR on another device. Then:
 ### Hosted demo payment worker
 
 The optional S$1 watermark removal on the hosted demo uses a Cloudflare
-Worker (`payments/`). Its Stripe secret key is stored only as a Worker secret
-(`wrangler secret put STRIPE_SECRET_KEY`), never in `wrangler.toml`, the
-repository, the website build or GitHub. Use a restricted Stripe key if you
-prefer (Checkout Sessions: write). If the key may have leaked, roll it in the
-Stripe Dashboard and run `wrangler secret put` again. The worker answers only
-the origins in `ALLOWED_ORIGINS` and returns no Stripe error details.
+Worker (`payments/`). Its Grab credentials (partner and client secrets) and
+Stripe key are stored only as Worker secrets (`wrangler secret put …`), never
+in `wrangler.toml`, the repository, the website build or GitHub. Use a
+restricted Stripe key if you prefer (Checkout Sessions: write). If a secret
+may have leaked, ask Grab to rotate it or roll it in the Stripe Dashboard, then
+run `wrangler secret put` again. The worker answers only the origins in
+`ALLOWED_ORIGINS` (apart from Grab's return redirect, which needs a state the
+worker signed) and returns no Grab or Stripe error details.
 
 ## Known limitations
 

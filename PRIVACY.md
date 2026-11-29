@@ -99,13 +99,15 @@ nothing you type or upload is sent anywhere, and nothing is saved.
 When payments are switched on for that site, exported documents carry a small
 "Refined by Buni Industries" line, which you can remove for S$1:
 
-- You pay on **Stripe's** own checkout page (card or **GrabPay**, which Stripe
-  processes with Grab). Stripe's privacy policy applies to what you enter there.
-- RBR's payment service (a small Cloudflare Worker) only creates the checkout
-  and later asks Stripe whether it was paid. It never receives your résumé,
-  name or contact details, and it never sees card or GrabPay details.
-- Your tab keeps the Stripe payment reference in `sessionStorage` so a reload
-  does not lose what you paid for. It disappears when you close the tab.
+- You pay on **Grab's** own page (GrabPay) or **Stripe's** own checkout page
+  (card, PayNow and similar). Their privacy policies apply to what you enter
+  there.
+- RBR's payment service (a small Cloudflare Worker) only starts the payment
+  and later asks Grab or Stripe whether it went through. It never receives
+  your résumé, name or contact details, and it never sees wallet or card
+  details.
+- Your tab keeps the payment reference in `sessionStorage` so a reload does
+  not lose what you paid for. It disappears when you close the tab.
 - Self-hosted copies of RBR have no watermark and no payment code path.
 
 ## Your controls

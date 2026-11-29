@@ -93,14 +93,22 @@ const INSTALL_HINT = 'The browser demo only includes the offline demo rules. Ins
 // ---------------------------------------------------------------- watermark + payment (hosted demo only)
 //
 // When the site is built with VITE_RBR_PAY_URL (the payment worker), exports
-// carry a small "Refined by Buni Industries" line that a S$1 Stripe payment
-// (card or GrabPay) removes for the rest of this tab's session. Without that
-// setting there is no watermark at all. Removal happens in this tab, so it is
-// a fair-play paywall, not DRM: RBR is open source and self-hosted copies are
+// carry a small "Refined by Buni Industries" line that a S$1 payment removes
+// for the rest of this tab's session: GrabPay directly with Grab, or a card
+// through Stripe, whichever the worker has switched on. Without that setting
+// there is no watermark at all. Removal happens in this tab, so it is a
+// fair-play paywall, not DRM: RBR is open source and self-hosted copies are
 // always clean.
 
 export const WATERMARK = 'Refined by Buni Industries';
 const PRICE_LABEL = 'S$1';
+type PayMethod = 'grab' | 'stripe';
+const GRAB_ID = /^[A-Za-z0-9]{32}$/;
+const STRIPE_ID = /^cs_(test|live)_[A-Za-z0-9]{10,200}$/;
+// Only ever send people to Grab's or Stripe's own pages.
+const GRAB_CONSENT_PAGES = ['https://partner-api.grab.com/grabid/v1/oauth2/authorize?', 'https://partner-api.stg-myteksi.com/grabid/v1/oauth2/authorize?'];
+const STRIPE_CHECKOUT_PAGES = ['https://checkout.stripe.com/'];
+
 let payUrl = '';
 try {
   // Replaced with a literal at build time (vite.config.ts); absent when the tests run in Node.
@@ -109,11 +117,13 @@ try {
   payUrl = '';
 }
 let watermarkRemoved = false;
+let payMethods: PayMethod[] | null = null;
 
 /** Tests (and nothing else) point the backend at a fake payment worker. */
 export function setPaymentEndpoint(url: string) {
   payUrl = url.replace(/\/$/, '');
   watermarkRemoved = false;
+  payMethods = null;
 }
 
 const watermarkFor = () => (payUrl && !watermarkRemoved ? WATERMARK : '');
@@ -139,8 +149,11 @@ async function payWorker(path: string, init?: RequestInit): Promise<Record<strin
 }
 
 async function checkPaid(id: string): Promise<boolean> {
-  if (!/^cs_(test|live)_[A-Za-z0-9]{10,200}$/.test(id)) throw new HttpError(400, 'bad_id', 'That payment reference is not valid.');
-  const r = await payWorker(`/status?id=${encodeURIComponent(id)}`);
+  let path: string;
+  if (GRAB_ID.test(id)) path = `/grab/status?id=${id}`;
+  else if (STRIPE_ID.test(id)) path = `/status?id=${id}`;
+  else throw new HttpError(400, 'bad_id', 'That payment reference is not valid.');
+  const r = await payWorker(path);
   if (r.paid === true) {
     watermarkRemoved = true;
     rememberPaid(id);
@@ -149,7 +162,7 @@ async function checkPaid(id: string): Promise<boolean> {
   return false;
 }
 
-/** On load: a payment made earlier in this tab survives a reload (only the Stripe session id is kept). */
+/** On load: a payment made earlier in this tab survives a reload (only the payment reference is kept). */
 export async function restorePaidState(): Promise<void> {
   if (!payUrl) return;
   let id: string | null = null;
@@ -161,8 +174,22 @@ export async function restorePaidState(): Promise<void> {
   if (id) await checkPaid(id).catch(() => false);
 }
 
-function watermarkView() {
-  return { enabled: !!payUrl, removed: watermarkRemoved, text: WATERMARK, price: PRICE_LABEL };
+/** Which ways to pay the worker has switched on (asked once; retried later if the worker was unreachable). */
+async function loadPayMethods(): Promise<PayMethod[]> {
+  if (!payUrl) return [];
+  if (payMethods) return payMethods;
+  try {
+    const r = await payWorker('/config');
+    const list = Array.isArray(r.methods) ? r.methods : [];
+    payMethods = (['grab', 'stripe'] as const).filter((m) => list.includes(m));
+    return payMethods;
+  } catch {
+    return [];
+  }
+}
+
+async function watermarkView() {
+  return { enabled: !!payUrl, removed: watermarkRemoved, text: WATERMARK, price: PRICE_LABEL, methods: watermarkRemoved ? [] : await loadPayMethods() };
 }
 
 // ---------------------------------------------------------------- heavy features, loaded on demand
@@ -488,15 +515,20 @@ const routes: [string, RegExp, Handler][] = [
   [
     'POST',
     /^\/api\/watermark\/checkout$/,
-    async () => {
+    async (body) => {
       if (!payUrl) throw new HttpError(404, 'not_available', 'Payments are not set up on this site.');
-      if (watermarkRemoved) return { ...watermarkView(), url: null, id: null };
-      const r = await payWorker('/checkout', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' });
+      if (watermarkRemoved) return { ...(await watermarkView()), url: null, id: null };
+      const methods = await loadPayMethods();
+      const asked = (body as { method?: unknown })?.method;
+      const method = asked === undefined ? methods[0] : methods.find((m) => m === asked);
+      if (!method) throw new HttpError(503, 'payment_unavailable', 'That way of paying is not available right now. Try again later.');
+      const r = await payWorker(method === 'grab' ? '/grab/checkout' : '/checkout', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' });
       const url = String(r.url ?? '');
       const id = String(r.id ?? '');
-      // Only ever send people to Stripe's own checkout pages.
-      if (!url.startsWith('https://checkout.stripe.com/') || !/^cs_(test|live)_/.test(id)) throw new HttpError(502, 'payment_failed', 'The payment service returned an unexpected checkout link, so RBR did not open it.');
-      return { ...watermarkView(), url, id };
+      const pages = method === 'grab' ? GRAB_CONSENT_PAGES : STRIPE_CHECKOUT_PAGES;
+      const idOk = method === 'grab' ? GRAB_ID.test(id) : STRIPE_ID.test(id);
+      if (!pages.some((p) => url.startsWith(p)) || !idOk) throw new HttpError(502, 'payment_failed', 'The payment service returned an unexpected payment link, so RBR did not open it.');
+      return { ...(await watermarkView()), url, id, method };
     },
   ],
   [
