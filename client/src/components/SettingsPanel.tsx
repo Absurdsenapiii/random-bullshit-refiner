@@ -223,8 +223,9 @@ export function SettingsPanel({ onClose }: { onClose: () => void }) {
         </Button>
         {testMsg && <span className={testMsg.ok ? 'ok-text' : 'danger-text'}>{testMsg.text}</span>}
       </div>
-      <p className="muted small">Testing only lists models; it sends none of your information and costs nothing with the major providers.</p>
+      {!session.features.browserDemo && <p className="muted small">Testing only lists models; it sends none of your information and costs nothing with the major providers.</p>}
 
+      {!session.features.browserDemo && (
       <div className="card inset">
         <h3 className="card-title">
           <I.shield /> Redaction
@@ -258,6 +259,7 @@ export function SettingsPanel({ onClose }: { onClose: () => void }) {
         </Button>
         <p className="muted small">Names you enter in Contact details, emails, phone numbers, links, ID numbers and addresses are swapped for placeholders like [[EMAIL_1]] and restored on this server when the answer returns. Images cannot be redacted.</p>
       </div>
+      )}
 
       {providers.usage.length > 0 && (
         <div className="card inset">

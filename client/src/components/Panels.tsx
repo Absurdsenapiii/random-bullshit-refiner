@@ -82,6 +82,8 @@ export function PrivacyPanel({ onClose }: { onClose: () => void }) {
           <section>
             <h3>{v.provider.destination.scope === 'cloud' ? <I.cloud /> : <I.cpu />} Who receives your information</h3>
             {d && <p className={`dest dest-${d.tone}`}>{d.text}</p>}
+            {!inBrowser && (
+            <>
             <p>
               Redaction is <strong>{v.provider.redactionApplies ? 'on' : 'off'}</strong> for this destination ({v.provider.redaction === 'cloud' ? 'cloud and network providers' : v.provider.redaction === 'always' ? 'always' : 'disabled'}).
             </p>
@@ -102,6 +104,8 @@ export function PrivacyPanel({ onClose }: { onClose: () => void }) {
                 </button>
               )}
             </p>
+            </>
+            )}
           </section>
 
           <section>
@@ -234,7 +238,8 @@ export function ConsentDialog({ preview, onAnswer }: { preview: OutboundPreview;
 // ---------------------------------------------------------------- purge
 
 export function PurgeDialog({ onClose }: { onClose: () => void }) {
-  const { copy, resetAll, toast, reportError } = useApp();
+  const { copy, resetAll, toast, reportError, session } = useApp();
+  const inBrowser = !!session.features.browserDemo;
   const [scope, setScope] = useState<'session' | 'everything'>('session');
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState<string[] | null>(null);
@@ -280,6 +285,11 @@ export function PurgeDialog({ onClose }: { onClose: () => void }) {
             ))}
           </ul>
           <p className="muted small">Downloaded files, backups, and anything a cloud provider already received are outside RBR's reach.</p>
+        </>
+      ) : inBrowser ? (
+        <>
+          <p>This deletes everything in this browser tab: your notes, uploaded files and images, contact details, profile and documents. Nothing else exists to delete: the demo never sends or saves anything.</p>
+          <Notice tone="warn">This cannot be undone. It cannot delete files you already downloaded.</Notice>
         </>
       ) : (
         <>

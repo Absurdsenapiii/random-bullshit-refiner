@@ -240,7 +240,9 @@ export function ReviewStep({ back }: { back: () => void }) {
                     Copy
                   </Button>
                 </div>
-                <p className="muted small">Files are generated on your RBR server. ATS-friendly layout, but no software can guarantee every applicant tracking system will parse it perfectly.</p>
+                <p className="muted small">
+                  Files are generated {session.features.browserDemo ? 'inside this browser tab' : 'on your RBR server'}. ATS-friendly layout, but no software can guarantee every applicant tracking system will parse it perfectly.
+                </p>
                 {session.features.projectStorage && (
                   <Button variant="ghost" onClick={() => openPanel('projects')} icon={<I.folder />}>
                     Save as a local project

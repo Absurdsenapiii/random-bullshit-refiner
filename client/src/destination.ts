@@ -4,7 +4,7 @@ export function destinationSummary(d: Destination | undefined): { tone: 'ok' | '
   if (!d) return { tone: 'warn', text: 'No provider selected.' };
   switch (d.scope) {
     case 'none':
-      return { tone: 'ok', text: 'Offline demo rules: nothing leaves this RBR server and no AI is used.' };
+      return { tone: 'ok', text: `Offline demo rules: nothing leaves ${d.host.replace(/\s*\(no AI\)$/, '') || 'this RBR server'} and no AI is used.` };
     case 'device':
       return { tone: 'ok', text: `${d.label} on this machine (${d.host}). Your information stays on this device.` };
     case 'network':

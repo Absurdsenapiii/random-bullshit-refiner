@@ -62,6 +62,22 @@ function tidy(s: string): string {
   return t ? t[0].toUpperCase() + t.slice(1) : t;
 }
 
+// Lines printed on certificates that are not facts about the person (often read by OCR).
+const CERT_BOILERPLATE: RegExp[] = [
+  /^(?:certificate|certification|diploma|award)s?\s+of\s+(?:completion|achievement|attendance|participation|merit|excellence|recognition|appreciation)\.?$/i,
+  /^(?:this is to certify|awarded to|presented to|issued to|granted to|given to)\b/i,
+  /\b(?:certificate|cert|licen[cs]e|serial|registration|credential|reference)\s*(?:no\.?|number|#|id)\b/i,
+];
+
+/** "First Aid and CPR Course, June 2024" -> "First Aid and CPR Course"; the date goes in the date field. */
+function certTitle(s: string): string {
+  return tidy(
+    s
+      .replace(/\s*\([^)]*\b(?:19|20)\d{2}\b[^)]*\)/g, '')
+      .replace(new RegExp(`[,;-]?\\s*(?:(?:in|on|from)\\s+)?(?:${MONTH}\\s+)?(?:19|20)\\d{2}\\s*\\.?$`, 'i'), ''),
+  );
+}
+
 const LEAD_STOP = new Set(['i', "i'm", 'im', 'was', 'am', 'is', 'a', 'an', 'the', 'that', 'before', 'after', 'then', 'worked', 'work', 'working', 'as', 'been', 'have', 'had', 'and', 'so', 'ok', 'also', 'currently', 'now', 'part', 'full', 'time', 'my', 'job', 'jobs', 'did', 'do', 'doing']);
 
 /** The few words right before "at <Organisation>", minus leading filler: "before that i was a barista" -> "Barista". */
@@ -150,6 +166,7 @@ export function demoRefine(candidate: string, target: string): unknown {
   const classify = (s: string): void => {
     const d = dates(s);
     if (/\b(speak|spoken|fluent|bilingual|native speaker)\b/i.test(s)) return; // languages are collected separately
+    if (CERT_BOILERPLATE.some((re) => re.test(s.trim()))) return; // "Certificate of Completion", "Awarded to ...", "Certificate No. 123"
     if (EDU_RE.test(s)) {
       const inst = INSTITUTION_RE.exec(s)?.[1]?.trim() ?? '';
       const title = s.replace(RANGE_RE, '').split(',')[0].replace(/[,(]\s*$/, '');
@@ -157,7 +174,7 @@ export function demoRefine(candidate: string, target: string): unknown {
       return;
     }
     if (CERT_RE.test(s)) {
-      mk('certifications', tidy(s), s, { end: d.end });
+      mk('certifications', certTitle(s), s, { end: d.end });
       return;
     }
     const titleAt = TITLE_AT_RE.exec(s);
@@ -165,7 +182,20 @@ export function demoRefine(candidate: string, target: string): unknown {
     const org = orgMatch?.[1]?.replace(/^the\s+/i, '').replace(/[.,;]$/, '') ?? '';
     if (titleAt || (JOB_RE.test(s) && org) || (org && (d.start || d.end) && !VOLUNTEER_RE.test(s))) {
       const title = titleAt?.[1] ?? (AS_RE.exec(s)?.[1] ? titleCase(AS_RE.exec(s)![1]) : orgMatch ? titleBefore(s, orgMatch.index) : '');
-      current = mk('experience', title || 'Role (title not stated)', s, { organization: titleAt?.[2] ?? org, ...d });
+      const job = mk('experience', title || 'Role (title not stated)', s, { organization: titleAt?.[2] ?? org, ...d });
+      current = job;
+      // Keep what follows the employer in the same sentence ("..., did the till and opening shifts").
+      if (orgMatch && !titleAt) {
+        const rest = s
+          .slice(orgMatch.index + orgMatch[0].length)
+          .replace(RANGE_RE, '')
+          .replace(SINCE_RE, '')
+          .replace(/^\s*(?:from|since|between|in|for)\b/i, '')
+          .replace(/^[\s,;:.()-]+/, '')
+          .replace(/[\s.)]+$/, '')
+          .trim();
+        if (rest.length > 12) job.details.push(tidy(rest));
+      }
       return;
     }
     if (VOLUNTEER_RE.test(s)) {
@@ -214,7 +244,8 @@ export function demoRefine(candidate: string, target: string): unknown {
     if (line.bullet && current && holders().includes(current)) {
       // Keep a bullet whole: it is one fact as the person wrote it.
       const s = line.text;
-      if (CERT_RE.test(s)) mk('certifications', tidy(s), s, { end: dates(s).end });
+      if (CERT_BOILERPLATE.some((re) => re.test(s.trim()))) continue;
+      if (CERT_RE.test(s)) mk('certifications', certTitle(s), s, { end: dates(s).end });
       else if (ACHIEVE_RE.test(s)) {
         current.details.push(tidy(s));
         mk('achievements', tidy(s), s);
