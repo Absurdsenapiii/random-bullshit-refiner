@@ -4,7 +4,7 @@
 import { Document, Packer, Paragraph, TextRun, HeadingLevel, AlignmentType, BorderStyle, LevelFormat } from 'docx';
 import { parseDoclite, inlineSpans } from '../../../shared/doclite.ts';
 import type { GeneratedDocument, FormatStyle } from '../../../shared/types.ts';
-import { APP_VERSION } from '../config.ts';
+import { APP_VERSION } from '../../../shared/version.ts';
 
 const STYLES: Record<FormatStyle, { font: string; body: number; heading: number; name: number; accent: string; margin: number; center: boolean; upper: boolean }> = {
   classic: { font: 'Georgia', body: 21, heading: 23, name: 40, accent: '111111', margin: 1080, center: true, upper: true },
@@ -16,7 +16,8 @@ function runs(text: string, opts: { italics?: boolean; color?: string; size?: nu
   return inlineSpans(text).map((s) => new TextRun({ text: s.text, bold: opts.boldAll || s.bold, italics: opts.italics, color: opts.color, size: opts.size }));
 }
 
-export async function renderDocx(doc: GeneratedDocument, style: FormatStyle, paper: 'a4' | 'letter'): Promise<Buffer> {
+/** Works in Node and in browsers; the server wraps the bytes in a Buffer. */
+export async function renderDocx(doc: GeneratedDocument, style: FormatStyle, paper: 'a4' | 'letter'): Promise<Uint8Array> {
   const st = STYLES[style];
   const isLetter = doc.kind === 'cover_letter';
   const children: Paragraph[] = [];
@@ -82,5 +83,5 @@ export async function renderDocx(doc: GeneratedDocument, style: FormatStyle, pap
     },
     sections: [{ properties: { page: { size: page, margin: { top: st.margin, bottom: st.margin, left: st.margin, right: st.margin } } }, children }],
   });
-  return Packer.toBuffer(document);
+  return new Uint8Array(await Packer.toArrayBuffer(document));
 }

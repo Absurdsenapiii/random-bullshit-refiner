@@ -5,18 +5,11 @@
 import { existsSync, statSync } from 'node:fs';
 import { platform } from 'node:os';
 import type { Config } from '../config.ts';
+import { STANDARD } from './fonts-core.ts';
+import type { FontSet } from './fonts-core.ts';
 
-export interface FontSet {
-  regular: string;
-  bold: string;
-  italic: string;
-  embedded: boolean;
-}
-
-const STANDARD: Record<'sans' | 'serif', FontSet> = {
-  sans: { regular: 'Helvetica', bold: 'Helvetica-Bold', italic: 'Helvetica-Oblique', embedded: false },
-  serif: { regular: 'Times-Roman', bold: 'Times-Bold', italic: 'Times-Italic', embedded: false },
-};
+export type { FontSet } from './fonts-core.ts';
+export { toWinAnsi } from './fonts-core.ts';
 
 const CANDIDATES: Record<string, Record<'sans' | 'serif', [string, string, string][]>> = {
   win32: {
@@ -74,27 +67,4 @@ export function findFonts(family: 'sans' | 'serif', config: Pick<Config, 'pdfFon
   }
   cache.set(key, result);
   return result;
-}
-
-// Characters the standard PDF fonts (WinAnsiEncoding) can show.
-const WIN_ANSI_EXTRA = '€‚ƒ„…†‡ˆ‰Š‹ŒŽ‘’“”•–—˜™š›œžŸ';
-
-export function toWinAnsi(text: string): { text: string; lost: number } {
-  let lost = 0;
-  let out = '';
-  for (const ch of text) {
-    const cp = ch.codePointAt(0)!;
-    if ((cp >= 0x20 && cp <= 0x7e) || (cp >= 0xa0 && cp <= 0xff) || WIN_ANSI_EXTRA.includes(ch) || ch === '\n') {
-      out += ch;
-      continue;
-    }
-    const stripped = ch.normalize('NFKD').replace(/[\u0300-\u036f]/g, '');
-    if (stripped && [...stripped].every((c) => c.charCodeAt(0) < 0x7f)) out += stripped;
-    else if (ch === '\u2010' || ch === '\u2011' || ch === '\u2212') out += '-';
-    else {
-      out += '?';
-      lost++;
-    }
-  }
-  return { text: out, lost };
 }

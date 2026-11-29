@@ -2,7 +2,7 @@
 
 import { docliteToMarkdown, docliteToText, escapeMd } from '../../../shared/doclite.ts';
 import type { GeneratedDocument, CandidateProfile, ContactDetails, ProfileEntry } from '../../../shared/types.ts';
-import { APP_VERSION } from '../config.ts';
+import { APP_VERSION } from '../../../shared/version.ts';
 
 export function toMarkdown(doc: GeneratedDocument): string {
   const parts: string[] = [];

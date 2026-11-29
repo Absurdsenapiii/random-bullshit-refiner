@@ -3,6 +3,8 @@
 **Your bullshit. Your hardware. Your keys. Your data.**
 *We refine bullshit. We don't harvest it.*
 
+**[▶ Try it in your browser](https://absurdsenapiii.github.io/random-bullshit-refiner/)**: no install, no account. The demo runs entirely inside your browser tab (nothing is uploaded or saved) using the offline demo rules. Install RBR for AI writing with your own keys or a local model.
+
 RBR turns messy, unstructured information about your life and work into
 truthful, tailored résumés and cover letters. Dump everything you have
 (half-sentences, old CVs, certificates, screenshots), say what you're applying
@@ -170,6 +172,8 @@ npm test            # automated tests (mock providers, synthetic data, no networ
 npm run typecheck   # TypeScript, all of server, client and tests
 npm run build       # production build of the interface into dist/client
 npm run check       # all of the above
+npm run build:pages # the static in-browser demo site into dist/pages
+npm run preview:pages  # serve it at http://127.0.0.1:4173/random-bullshit-refiner/
 ```
 
 The server is TypeScript run directly by Node's built-in type stripping (no
@@ -177,6 +181,7 @@ compile step). See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ```
 client/        React + TypeScript interface (built to dist/client, served by the server)
+client/src/browser/  In-browser backend used only by the static demo site (GitHub Pages)
 server/src/    Fastify API: security, ingestion, providers, pipeline, exports, storage
 shared/        Types and the "doclite" document markup used by both sides
 tests/         node:test suites with mock providers and synthetic data

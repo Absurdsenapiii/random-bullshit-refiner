@@ -83,7 +83,7 @@ export async function buildApp(config: Config, deps: AppDeps = {}): Promise<RbrA
   const store = new LocalStore(config.dataDir, config.masterKey, config.projectRetentionDays);
   const registry = new ProviderRegistry(config, store, deps.adapters ?? defaultAdapters());
   const sessions = new SessionStore({ ttlMinutes: config.sessionTtlMinutes, maxSessions: config.maxSessions, defaultProvider: () => registry.defaultSettings() });
-  const engineDeps: engine.Deps = { config, registry };
+  const engineDeps: engine.Deps = { registry };
   const netPolicy = deps.netPolicy ?? strictPolicy;
   const runOcr = deps.ocr ?? ((bytes: Buffer) => ocrImage(bytes, config.ocrLangPath));
 
@@ -555,7 +555,7 @@ export async function buildApp(config: Config, deps: AppDeps = {}): Promise<RbrA
         break;
       }
       case 'docx':
-        data = await renderDocx(doc, style, paper);
+        data = Buffer.from(await renderDocx(doc, style, paper));
         type = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
         break;
       case 'md':

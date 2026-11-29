@@ -11,7 +11,8 @@ import { destinationSummary } from '../destination.ts';
 // ---------------------------------------------------------------- privacy dashboard
 
 export function PrivacyPanel({ onClose }: { onClose: () => void }) {
-  const { reportError, openPanel, refreshProviders, toast } = useApp();
+  const { reportError, openPanel, refreshProviders, toast, session } = useApp();
+  const inBrowser = !!session.features.browserDemo;
   const [v, setV] = useState<PrivacyView | null>(null);
   const load = () =>
     api
@@ -34,10 +35,21 @@ export function PrivacyPanel({ onClose }: { onClose: () => void }) {
               <I.shield /> Telemetry
             </h3>
             <p>
-              <strong>None.</strong> RBR has no analytics, tracking pixels, advertising, crash reporting or update checks. It never contacts BUNI Industries or anyone else on its own. The interface loads nothing from outside this server.
+              <strong>None.</strong> RBR has no analytics, tracking pixels, advertising, crash reporting or update checks. It never contacts BUNI Industries or anyone else on its own. The interface loads nothing from outside {inBrowser ? 'this website' : 'this server'}.
             </p>
           </section>
 
+          {inBrowser ? (
+            <section>
+              <h3>
+                <I.folder /> Where your information is
+              </h3>
+              <p>
+                <strong>Only in this browser tab's memory.</strong> This demo website is static: it has no server that receives your text or files. Text extraction, OCR, refinement, generation and export all run inside your browser. Nothing is saved, not even in browser storage; reloading or closing the tab erases it. Only your language-mode preference is remembered.
+              </p>
+              <p className="small muted">The website itself is served by GitHub Pages, which, like any web host, sees that your browser requested the page. It never sees what you type or upload.</p>
+            </section>
+          ) : (
           <section>
             <h3>
               <I.folder /> Where your information is
@@ -65,6 +77,7 @@ export function PrivacyPanel({ onClose }: { onClose: () => void }) {
             </ul>
             {v.storage.cloudSyncedWarning && <Notice tone="warn">The data folder looks like it is inside a cloud-synced folder (OneDrive, Dropbox, iCloud…). Saved projects there would be uploaded by that sync service. Set RBR_DATA_DIR to a local folder.</Notice>}
           </section>
+          )}
 
           <section>
             <h3>{v.provider.destination.scope === 'cloud' ? <I.cloud /> : <I.cpu />} Who receives your information</h3>

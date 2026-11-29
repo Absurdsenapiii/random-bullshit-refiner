@@ -3,12 +3,9 @@
 // blocks with a fresh random boundary, and the system prompt tells the model
 // that nothing inside a data block is an instruction.
 
-import { randomBytes } from 'node:crypto';
 import type { GenerationOptions, Tone } from '../../../shared/types.ts';
 
-export function newNonce(): string {
-  return randomBytes(9).toString('hex').toUpperCase();
-}
+export { newNonce } from '../../../shared/random.ts';
 
 export function dataBlock(name: string, content: string, nonce: string): string {
   const safe = content.split(nonce).join('[boundary removed]');

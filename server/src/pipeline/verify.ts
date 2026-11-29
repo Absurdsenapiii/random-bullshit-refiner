@@ -3,7 +3,7 @@
 // traced back to the user's own material is marked for human review.
 
 import type { ProfileEntry, ClaimCheck, DocSection } from '../../../shared/types.ts';
-import { shortId } from '../security/crypto.ts';
+import { shortId } from '../../../shared/random.ts';
 import { parseDoclite, stripInline } from '../../../shared/doclite.ts';
 
 export function normalise(s: string): string {

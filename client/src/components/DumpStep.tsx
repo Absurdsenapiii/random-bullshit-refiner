@@ -8,7 +8,8 @@ import exampleNotes from '../../../examples/candidate-riley-notes.txt?raw';
 import exampleJob from '../../../examples/job-logistics-coordinator.txt?raw';
 
 export function DumpStep({ next }: { next: () => void }) {
-  const { ws, update, copy } = useApp();
+  const { ws, update, copy, session } = useApp();
+  const inBrowser = !!session.features.browserDemo;
   const c = ws.contact;
   const hasMaterial = !!ws.dumpText.trim() || ws.sources.some((s) => s.purpose === 'candidate');
 
@@ -48,7 +49,11 @@ export function DumpStep({ next }: { next: () => void }) {
               <span>{ws.dumpText.length.toLocaleString()} characters</span>
             </p>
           </div>
-          <Dropzone purpose="candidate" label="Add files: old résumés, certificates, transcripts, screenshots" hint="PDF, DOCX, TXT, Markdown, PNG, JPEG or WebP. Text is extracted on this RBR server; images are read with local OCR." />
+          <Dropzone
+            purpose="candidate"
+            label="Add files: old résumés, certificates, transcripts, screenshots"
+            hint={`PDF, DOCX, TXT, Markdown, PNG, JPEG or WebP. Text is extracted ${inBrowser ? 'inside this browser tab' : 'on this RBR server'}; images are read with local OCR.`}
+          />
           <SourceList purpose="candidate" />
         </div>
 
@@ -79,7 +84,9 @@ export function DumpStep({ next }: { next: () => void }) {
             </div>
           </div>
           <Notice>
-            Everything on this page stays in this RBR server's memory. Nothing is sent to an AI provider until step 3, and RBR asks first for cloud providers.
+            {inBrowser
+              ? 'Everything on this page stays inside this browser tab. Nothing is uploaded anywhere.'
+              : "Everything on this page stays in this RBR server's memory. Nothing is sent to an AI provider until step 3, and RBR asks first for cloud providers."}
           </Notice>
         </aside>
       </div>

@@ -259,6 +259,26 @@ code {
   width: 100%;
 }
 
+.demo-banner {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin: 0 0 16px;
+  padding: 10px 14px;
+  border-radius: var(--radius-sm);
+  border: 1px solid transparent;
+  background: linear-gradient(var(--surface), var(--surface)) padding-box, var(--grad) border-box;
+  font-size: 0.9rem;
+  color: var(--text-2);
+}
+.demo-banner p {
+  margin: 0;
+}
+.demo-banner .bunny-logo {
+  flex: none;
+  margin-top: 1px;
+}
+
 /* ------------------------------------------------------------------ stepper */
 
 .stepper {

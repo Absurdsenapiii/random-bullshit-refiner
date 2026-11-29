@@ -151,6 +151,27 @@ action after the user allows). Components per step plus panels. All content is
 rendered as text nodes; the preview renders doclite blocks to React elements.
 Language mode (casual or professional) swaps every label via `copy.ts`.
 
+## The in-browser demo site
+
+`npm run build:pages` builds the same interface as a static site for GitHub
+Pages (`.github/workflows/pages.yml` deploys it on every push to `main`). There
+is no server: `client/src/browser/install.ts` intercepts the app's `/api/*`
+requests and `client/src/browser/backend.ts` answers them inside the tab, reusing
+the server's own pipeline, verification, parsing and export modules. Those
+modules therefore avoid Node-only imports (random ids come from Web Crypto in
+`shared/random.ts`; PDF layout lives in `export/pdf-render.ts`). The demo:
+
+- offers only the offline demo engine (no API keys in browsers, no AI calls);
+- reads PDF, DOCX, text and images in the tab, with OCR from self-hosted
+  Tesseract WebAssembly files (no CDN);
+- exports PDF (standard fonts), DOCX, Markdown, text and JSON in the tab;
+- cannot fetch job links (browsers block cross-site reads) and never stores
+  anything: closing or reloading the tab erases everything;
+- carries a strict Content-Security-Policy meta tag (`default-src 'self'`,
+  plus `'wasm-unsafe-eval'` for the OCR engine), since Pages cannot send headers.
+
+The normal server build excludes all of this (the branch is removed at build time).
+
 ## Testing
 
 `npm test` runs the `node:test` suites across units, ingestion, network safety,

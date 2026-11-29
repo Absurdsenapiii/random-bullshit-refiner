@@ -27,6 +27,14 @@ Apache-2.0 requires that redistributions include the licence text and any
 requires passing on the licence text. All of these are inside each package's
 folder in `node_modules`.
 
+## The in-browser demo site
+
+The static demo (`npm run build:pages`, published to GitHub Pages) bundles
+pdf.js, tesseract.js, tesseract.js-core, the English Tesseract model, PDFKit,
+docx, fflate, zod, React, React DOM and the `buffer` polyfill (MIT) into the
+site. The build copies their licence texts to `licenses/` on the site, linked
+from the demo's footer.
+
 ## Main MIT-licensed dependencies
 
 fastify, @fastify/static, @fastify/cookie, zod, docx, pdfkit (with fontkit,

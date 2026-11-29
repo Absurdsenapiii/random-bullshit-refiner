@@ -10,7 +10,8 @@ import { Dropzone, SourceList } from './Sources.tsx';
 const CHIPS = ['Make me a résumé for an entry-level logistics position.', 'Apply to this software engineering internship.', 'Tailor everything to this job advertisement.', 'Keep it to one page and emphasise customer service.'];
 
 export function TargetStep({ next, back }: { next: () => void; back: () => void }) {
-  const { ws, update, replace, reportError, copy, flush } = useApp();
+  const { ws, update, replace, reportError, copy, flush, session } = useApp();
+  const inBrowser = !!session.features.browserDemo;
   const [url, setUrl] = useState(ws.target.url);
   const [fetching, setFetching] = useState(false);
   const [fetchError, setFetchError] = useState<string | null>(null);
@@ -62,6 +63,11 @@ export function TargetStep({ next, back }: { next: () => void; back: () => void 
             </div>
           </div>
 
+          {inBrowser ? (
+            <Notice>
+              Fetching a job listing from a link needs the installed version: browsers do not let one website read another. Paste the advert above or upload a screenshot instead.
+            </Notice>
+          ) : (
           <div className="card">
             <label className="field-label" htmlFor="job-url">
               <I.link /> Job listing link (optional)
@@ -80,6 +86,7 @@ export function TargetStep({ next, back }: { next: () => void; back: () => void 
               </Notice>
             )}
           </div>
+          )}
 
           {f && (
             <div className="card fetched">

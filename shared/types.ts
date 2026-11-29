@@ -315,6 +315,8 @@ export interface SessionInfo {
     projectStorage: boolean;
     demoProvider: boolean;
     maxUploadMb: number;
+    /** True on the static GitHub Pages demo, where everything runs inside the browser tab. */
+    browserDemo?: boolean;
   };
 }
 

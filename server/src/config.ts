@@ -6,7 +6,7 @@ import { homedir, platform } from 'node:os';
 import { join, resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-export const APP_VERSION = '1.0.0';
+export { APP_VERSION } from '../../shared/version.ts';
 export const ROOT_DIR = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 
 export interface Config {

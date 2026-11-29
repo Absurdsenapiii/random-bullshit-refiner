@@ -4,12 +4,11 @@
 // user's recorded authorisation for that exact destination.
 
 import type { ZodType } from 'zod';
-import type { Config } from '../config.ts';
 import type { ProviderRegistry } from '../providers/registry.ts';
 import type { Session } from '../store/sessions.ts';
 import { ProviderError } from '../providers/types.ts';
 import type { ImagePart } from '../providers/types.ts';
-import { shortId } from '../security/crypto.ts';
+import { shortId } from '../../../shared/random.ts';
 import { cleanText } from '../security/misc.ts';
 import { redactText, restoreDeep, restoreText, restorable } from './redact.ts';
 import type { RedactionCategory } from './redact.ts';
@@ -69,9 +68,11 @@ export class ConsentRequired extends Error {
   }
 }
 
+/** The part of the provider registry the pipeline needs (the browser demo supplies its own). */
+export type EngineRegistry = Pick<ProviderRegistry, 'destination' | 'adapter' | 'consentKey' | 'context'>;
+
 export interface Deps {
-  config: Config;
-  registry: ProviderRegistry;
+  registry: EngineRegistry;
 }
 
 // ---------------------------------------------------------------- material

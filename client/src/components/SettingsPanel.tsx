@@ -99,6 +99,15 @@ export function SettingsPanel({ onClose }: { onClose: () => void }) {
         </>
       }
     >
+      {session.features.browserDemo && (
+        <Notice>
+          This browser demo includes only the offline demo engine, which uses simple rules and no AI. To use Anthropic, OpenAI, Google Gemini or a local Ollama model with your own keys,{' '}
+          <a href="https://github.com/Absurdsenapiii/random-bullshit-refiner#quick-start" target="_blank" rel="noopener noreferrer">
+            install RBR
+          </a>
+          . It is free and open source.
+        </Notice>
+      )}
       <div className="provider-grid" role="radiogroup" aria-label="Provider">
         {providers.providers.map((p) => (
           <button key={p.id} type="button" role="radio" aria-checked={draft.provider === p.id} className={`provider-card ${draft.provider === p.id ? 'is-on' : ''}`} onClick={() => choose(p.id)}>

@@ -32,13 +32,7 @@ export function open(key: Buffer, sealedJson: string, aad: string): Buffer {
   return Buffer.concat([decipher.update(Buffer.from(s.data, 'base64')), decipher.final()]);
 }
 
-export function randomId(bytes = 32): string {
-  return randomBytes(bytes).toString('base64url');
-}
-
-export function shortId(): string {
-  return randomBytes(6).toString('base64url');
-}
+export { randomId, shortId } from '../../../shared/random.ts';
 
 /** Constant-time string comparison (hashes first so lengths do not leak). */
 export function safeEqual(a: string, b: string): boolean {

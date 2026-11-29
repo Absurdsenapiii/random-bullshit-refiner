@@ -126,6 +126,19 @@ function Shell({ panel, setPanel }: { panel: Panel; setPanel: (p: Panel) => void
         </nav>
       </header>
 
+      {session.features.browserDemo && (
+        <div className="demo-banner" role="note">
+          <BunnyLogo size={22} />
+          <p>
+            <strong>Browser demo.</strong> Everything runs inside this tab: nothing is uploaded, nothing is saved, and it all disappears when you close or reload the page. It uses the offline demo rules, not AI.{' '}
+            <a href="https://github.com/Absurdsenapiii/random-bullshit-refiner#quick-start" target="_blank" rel="noopener noreferrer">
+              Install RBR
+            </a>{' '}
+            for AI writing with your own keys or a local model.
+          </p>
+        </div>
+      )}
+
       <nav aria-label="Steps">
         <ol className="stepper">
           {steps.map((label, i) => (
@@ -153,6 +166,17 @@ function Shell({ panel, setPanel }: { panel: Panel; setPanel: (p: Panel) => void
         <p className="muted small">
           {professional ? 'RBR' : 'Random Bullshit Refiner'} {session.version} · Open source (MIT) · Developed by AbsurdSenapiii Labs, BUNI Industries · No telemetry, no tracking, no account.
         </p>
+        {session.features.browserDemo && (
+          <p className="muted small">
+            <a href="https://github.com/Absurdsenapiii/random-bullshit-refiner" target="_blank" rel="noopener noreferrer">
+              Source code
+            </a>{' '}
+            ·{' '}
+            <a href={`${import.meta.env.BASE_URL}licenses/README.txt`} target="_blank" rel="noopener noreferrer">
+              Third-party licences
+            </a>
+          </p>
+        )}
       </footer>
 
       {panel === 'settings' && <SettingsPanel onClose={() => setPanel(null)} />}
