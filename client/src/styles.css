@@ -1458,6 +1458,28 @@ textarea.dump {
   margin-bottom: 18px;
 }
 
+.paper-watermark {
+  margin: 22px 0 0;
+  text-align: right;
+  font-family: var(--font);
+  font-size: 9.5px;
+  color: #a3a3a3;
+}
+
+.wm-box {
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+  margin: 10px 0;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  border: 1px dashed var(--border-strong);
+  background: var(--bg-2);
+}
+.wm-box p {
+  margin: 0;
+}
+
 .paper-section {
   position: relative;
   border-radius: 4px;

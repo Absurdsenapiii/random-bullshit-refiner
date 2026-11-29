@@ -90,6 +90,81 @@ class HttpError extends Error {
 
 const INSTALL_HINT = 'The browser demo only includes the offline demo rules. Install RBR (free, open source) to use Anthropic, OpenAI, Gemini or a local Ollama model with your own keys.';
 
+// ---------------------------------------------------------------- watermark + payment (hosted demo only)
+//
+// When the site is built with VITE_RBR_PAY_URL (the payment worker), exports
+// carry a small "Refined by Buni Industries" line that a S$1 Stripe payment
+// (card or GrabPay) removes for the rest of this tab's session. Without that
+// setting there is no watermark at all. Removal happens in this tab, so it is
+// a fair-play paywall, not DRM: RBR is open source and self-hosted copies are
+// always clean.
+
+export const WATERMARK = 'Refined by Buni Industries';
+const PRICE_LABEL = 'S$1';
+let payUrl = '';
+try {
+  // Replaced with a literal at build time (vite.config.ts); absent when the tests run in Node.
+  payUrl = String(import.meta.env.VITE_RBR_PAY_URL ?? '').replace(/\/$/, '');
+} catch {
+  payUrl = '';
+}
+let watermarkRemoved = false;
+
+/** Tests (and nothing else) point the backend at a fake payment worker. */
+export function setPaymentEndpoint(url: string) {
+  payUrl = url.replace(/\/$/, '');
+  watermarkRemoved = false;
+}
+
+const watermarkFor = () => (payUrl && !watermarkRemoved ? WATERMARK : '');
+
+function rememberPaid(id: string) {
+  try {
+    sessionStorage.setItem('rbr.paid', id);
+  } catch {
+    /* storage blocked: the unlock still lasts until the tab is reloaded */
+  }
+}
+
+async function payWorker(path: string, init?: RequestInit): Promise<Record<string, unknown>> {
+  let res: Response;
+  try {
+    res = await fetch(`${payUrl}${path}`, { ...init, credentials: 'omit', cache: 'no-store' });
+  } catch {
+    throw new HttpError(502, 'payment_unreachable', 'Could not reach the payment service. Check your connection and try again.');
+  }
+  const body = (await res.json().catch(() => ({}))) as Record<string, unknown>;
+  if (!res.ok) throw new HttpError(502, 'payment_failed', 'The payment service could not start or check the payment. Nothing was charged by this step; try again in a moment.');
+  return body;
+}
+
+async function checkPaid(id: string): Promise<boolean> {
+  if (!/^cs_(test|live)_[A-Za-z0-9]{10,200}$/.test(id)) throw new HttpError(400, 'bad_id', 'That payment reference is not valid.');
+  const r = await payWorker(`/status?id=${encodeURIComponent(id)}`);
+  if (r.paid === true) {
+    watermarkRemoved = true;
+    rememberPaid(id);
+    return true;
+  }
+  return false;
+}
+
+/** On load: a payment made earlier in this tab survives a reload (only the Stripe session id is kept). */
+export async function restorePaidState(): Promise<void> {
+  if (!payUrl) return;
+  let id: string | null = null;
+  try {
+    id = sessionStorage.getItem('rbr.paid');
+  } catch {
+    id = null;
+  }
+  if (id) await checkPaid(id).catch(() => false);
+}
+
+function watermarkView() {
+  return { enabled: !!payUrl, removed: watermarkRemoved, text: WATERMARK, price: PRICE_LABEL };
+}
+
 // ---------------------------------------------------------------- heavy features, loaded on demand
 
 async function ocr(bytes: Uint8Array): Promise<string> {
@@ -215,23 +290,24 @@ async function exportDoc(raw: unknown): Promise<Response> {
   const base = `${(s.workspace.contact.name || 'RBR').replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'RBR'}-${body.kind === 'resume' ? 'Resume' : 'Cover-Letter'}`;
   const headers = new Headers({ 'content-disposition': `attachment; filename="${base}.${body.format}"` });
   let data: BlobPart;
+  const wm = watermarkFor();
   if (body.format === 'pdf') {
-    const r = await renderPdfWith(await loadPdfKit(), STANDARD[themeFamily(style)], doc, style, paper);
+    const r = await renderPdfWith(await loadPdfKit(), STANDARD[themeFamily(style)], doc, style, paper, wm);
     data = r.bytes as BlobPart;
     headers.set('content-type', 'application/pdf');
     if (r.lostCharacters) headers.set('x-rbr-export-warning', `${r.lostCharacters} characters could not be shown with the built-in PDF fonts in the browser demo. The installed version embeds full Unicode fonts.`);
   } else if (body.format === 'docx') {
     const { renderDocx } = await import('../../../server/src/export/docx.ts');
-    data = (await renderDocx(doc, style, paper)) as BlobPart;
+    data = (await renderDocx(doc, style, paper, wm)) as BlobPart;
     headers.set('content-type', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document');
   } else if (body.format === 'md') {
-    data = toMarkdown(doc);
+    data = toMarkdown(doc, wm);
     headers.set('content-type', 'text/markdown; charset=utf-8');
   } else if (body.format === 'txt') {
-    data = toPlainText(doc);
+    data = toPlainText(doc, wm);
     headers.set('content-type', 'text/plain; charset=utf-8');
   } else {
-    data = toJson(doc, s.workspace.profile, s.workspace.contact);
+    data = toJson(doc, s.workspace.profile, s.workspace.contact, wm);
     headers.set('content-type', 'application/json; charset=utf-8');
   }
   return new Response(new Blob([data]), { status: 200, headers });
@@ -278,7 +354,7 @@ const routes: [string, RegExp, Handler][] = [
       authRequired: false,
       authenticated: true,
       version: APP_VERSION,
-      features: { localOcr: true, encryptedKeyStorage: false, projectStorage: false, demoProvider: true, maxUploadMb: 10, browserDemo: true },
+      features: { localOcr: true, encryptedKeyStorage: false, projectStorage: false, demoProvider: true, maxUploadMb: 10, browserDemo: true, watermark: !!payUrl },
     }),
   ],
   ['POST', /^\/api\/auth\/(login|logout)$/, () => ({ ok: true, csrfToken: s.csrf })],
@@ -406,6 +482,31 @@ const routes: [string, RegExp, Handler][] = [
       const { instruction } = V.RegenerateZ.parse(body ?? {});
       await exclusive(() => engine.regenerateSection(deps, s, kind, decodeURIComponent(m[2]), instruction));
       return touch();
+    },
+  ],
+  ['GET', /^\/api\/watermark$/, () => watermarkView()],
+  [
+    'POST',
+    /^\/api\/watermark\/checkout$/,
+    async () => {
+      if (!payUrl) throw new HttpError(404, 'not_available', 'Payments are not set up on this site.');
+      if (watermarkRemoved) return { ...watermarkView(), url: null, id: null };
+      const r = await payWorker('/checkout', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' });
+      const url = String(r.url ?? '');
+      const id = String(r.id ?? '');
+      // Only ever send people to Stripe's own checkout pages.
+      if (!url.startsWith('https://checkout.stripe.com/') || !/^cs_(test|live)_/.test(id)) throw new HttpError(502, 'payment_failed', 'The payment service returned an unexpected checkout link, so RBR did not open it.');
+      return { ...watermarkView(), url, id };
+    },
+  ],
+  [
+    'POST',
+    /^\/api\/watermark\/check$/,
+    async (body) => {
+      if (!payUrl) throw new HttpError(404, 'not_available', 'Payments are not set up on this site.');
+      const id = String((body as { id?: unknown })?.id ?? '');
+      await checkPaid(id);
+      return watermarkView();
     },
   ],
   ['GET', /^\/api\/projects$/, () => ({ enabled: false, encrypted: false, retentionDays: 0, projects: [] })],

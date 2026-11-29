@@ -68,15 +68,18 @@ interface Props {
   onEdit: (sectionId: string, patch: Partial<DocSection>) => void;
   onRegenerate: (sectionId: string, instruction: string) => Promise<void>;
   busySection: string | null;
+  /** Hosted demo only: the small line exports will carry. */
+  watermark?: string;
 }
 
-export function DocPreview({ doc, style, paper, flagged, onEdit, onRegenerate, busySection }: Props) {
+export function DocPreview({ doc, style, paper, flagged, onEdit, onRegenerate, busySection, watermark }: Props) {
   return (
     <div className={`paper-wrap`}>
       <article className={`paper paper-${style} paper-${paper} paper-${doc.kind}`} aria-label={`${doc.title} preview`}>
         {doc.sections.map((s) => (
           <SectionView key={s.id} section={s} flagged={flagged.has(s.id)} onEdit={(p) => onEdit(s.id, p)} onRegenerate={(i) => onRegenerate(s.id, i)} busy={busySection === s.id} />
         ))}
+        {watermark && <p className="paper-watermark">{watermark}</p>}
       </article>
     </div>
   );

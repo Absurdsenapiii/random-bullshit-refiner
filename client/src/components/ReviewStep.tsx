@@ -1,7 +1,8 @@
 // Stage D + E: generate, review, edit and export.
 
-import { useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { api } from '../api.ts';
+import type { WatermarkView } from '../api.ts';
 import { useApp } from '../state.tsx';
 import { Badge, Button, Empty, Notice, Segmented, Toggle } from '../ui.tsx';
 import { I, BunnyLogo } from '../icons.tsx';
@@ -93,9 +94,65 @@ export function ReviewStep({ back }: { back: () => void }) {
     }
   };
 
+  // ---------------------------------------------------------------- watermark (hosted demo only)
+  const [wm, setWm] = useState<WatermarkView | null>(null);
+  const [paying, setPaying] = useState<{ id: string; url: string } | null>(null);
+  useEffect(() => {
+    if (session.features.watermark) api.watermark().then(setWm).catch(() => undefined);
+  }, [session.features.watermark]);
+
+  const checkPayment = useCallback(async () => {
+    if (!paying) return;
+    try {
+      const v = await api.watermarkCheck(paying.id);
+      setWm(v);
+      if (v.removed) {
+        setPaying(null);
+        toast('ok', 'Watermark removed for this session. Thank you for supporting RBR!');
+      }
+    } catch {
+      /* keep waiting; a network blip should not cancel a payment in progress */
+    }
+  }, [paying, toast]);
+
+  useEffect(() => {
+    if (!paying) return;
+    const started = Date.now();
+    const timer = window.setInterval(() => {
+      if (Date.now() - started > 30 * 60_000) setPaying(null);
+      else void checkPayment();
+    }, 3000);
+    window.addEventListener('focus', checkPayment);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener('focus', checkPayment);
+    };
+  }, [paying, checkPayment]);
+
+  const startPayment = async () => {
+    // Open the tab synchronously so pop-up blockers allow it; point it at Stripe once the session exists.
+    const tab = window.open('about:blank', '_blank');
+    try {
+      const r = await api.watermarkCheckout();
+      setWm(r);
+      if (r.removed || !r.url || !r.id) {
+        tab?.close();
+        return;
+      }
+      if (tab && !tab.closed) {
+        tab.opener = null;
+        tab.location.href = r.url;
+      }
+      setPaying({ id: r.id, url: r.url });
+    } catch (e) {
+      tab?.close();
+      reportError(e);
+    }
+  };
+
   const copyText = async () => {
     if (!current) return;
-    const text = current.sections.map((s) => `${s.heading ? `${s.heading.toUpperCase()}\n` : ''}${docliteToText(s.content)}`).join('\n\n');
+    const text = current.sections.map((s) => `${s.heading ? `${s.heading.toUpperCase()}\n` : ''}${docliteToText(s.content)}`).join('\n\n') + (wmText ? `\n\n${wmText}` : '');
     try {
       await navigator.clipboard.writeText(text);
       toast('ok', 'Copied as plain text.');
@@ -106,6 +163,7 @@ export function ReviewStep({ back }: { back: () => void }) {
 
   const openChecks = current?.checks.filter((c) => !c.dismissed) ?? [];
   const flagged = new Set(openChecks.map((c) => c.sectionId));
+  const wmText = wm?.enabled && !wm.removed ? wm.text : '';
 
   return (
     <section className="step" aria-labelledby="step4-title">
@@ -223,7 +281,7 @@ export function ReviewStep({ back }: { back: () => void }) {
 
           <div className="review-grid">
             <div className="review-doc">
-              <DocPreview doc={current} style={o.style} paper={o.paper} flagged={flagged} onEdit={editSection} onRegenerate={regenerate} busySection={busySection} />
+              <DocPreview doc={current} style={o.style} paper={o.paper} flagged={flagged} onEdit={editSection} onRegenerate={regenerate} busySection={busySection} watermark={wmText} />
             </div>
             <aside className="review-side stack">
               <div className="card">
@@ -243,6 +301,44 @@ export function ReviewStep({ back }: { back: () => void }) {
                 <p className="muted small">
                   Files are generated {session.features.browserDemo ? 'inside this browser tab' : 'on your RBR server'}. ATS-friendly layout, but no software can guarantee every applicant tracking system will parse it perfectly.
                 </p>
+                {wm?.enabled && (
+                  <div className="wm-box">
+                    {wm.removed ? (
+                      <p className="ok-text small">
+                        <I.check /> Watermark removed for this session. Thank you for supporting RBR!
+                      </p>
+                    ) : paying ? (
+                      <>
+                        <p className="small">
+                          <span className="spinner" aria-hidden="true" /> Finish paying in the Stripe tab (card or GrabPay). This page unlocks by itself when the payment goes through.
+                        </p>
+                        <p className="small">
+                          <a href={paying.url} target="_blank" rel="noopener noreferrer">
+                            Reopen the payment page
+                          </a>{' '}
+                          ·{' '}
+                          <button type="button" className="linkish" onClick={() => void checkPayment()}>
+                            I've paid, check now
+                          </button>{' '}
+                          ·{' '}
+                          <button type="button" className="linkish" onClick={() => setPaying(null)}>
+                            Cancel
+                          </button>
+                        </p>
+                      </>
+                    ) : (
+                      <>
+                        <p className="small">
+                          Exports include a small "{wm.text}" line at the bottom.
+                        </p>
+                        <Button onClick={() => void startPayment()} icon={<I.sparkle />}>
+                          Remove it for {wm.price}
+                        </Button>
+                        <p className="muted small">Card or GrabPay, handled by Stripe in a new tab. Your résumé never leaves this tab; the payment service only learns that a payment was made.</p>
+                      </>
+                    )}
+                  </div>
+                )}
                 {session.features.projectStorage && (
                   <Button variant="ghost" onClick={() => openPanel('projects')} icon={<I.folder />}>
                     Save as a local project

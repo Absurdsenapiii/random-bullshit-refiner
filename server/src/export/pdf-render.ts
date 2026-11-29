@@ -42,7 +42,11 @@ export interface PdfBytes {
   lostCharacters: number;
 }
 
-export function renderPdfWith(PDFDocument: PdfCtor, fonts: FontSet, doc: GeneratedDocument, style: FormatStyle, paper: 'a4' | 'letter'): Promise<PdfBytes> {
+/**
+ * `watermark` (hosted demo only) adds one small grey line at the bottom of the
+ * last page. The server and self-hosted copies never pass it.
+ */
+export function renderPdfWith(PDFDocument: PdfCtor, fonts: FontSet, doc: GeneratedDocument, style: FormatStyle, paper: 'a4' | 'letter', watermark = ''): Promise<PdfBytes> {
   const theme = THEMES[style];
   let lost = 0;
   const T = (s: string) => {
@@ -147,6 +151,13 @@ export function renderPdfWith(PDFDocument: PdfCtor, fonts: FontSet, doc: Generat
       }
     }
     if (header && isLetter) pdf.moveDown(0.8);
+  }
+  if (watermark) {
+    // Inside the bottom margin, so it never pushes content onto a new page.
+    const bottomMargin = pdf.page.margins.bottom;
+    pdf.page.margins.bottom = 0;
+    pdf.font('R').fontSize(7).fillColor('#a3a3a3').text(T(watermark), left, pdf.page.height - bottomMargin / 2 - 4, { width, align: 'right', lineBreak: false });
+    pdf.page.margins.bottom = bottomMargin;
   }
   pdf.end();
   return done;

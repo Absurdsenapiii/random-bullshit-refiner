@@ -141,6 +141,16 @@ Only do this if you need RBR on another device. Then:
   tokens, API keys or filenames. `RBR_ACCESS_LOG=true` adds method, path and
   status only.
 
+### Hosted demo payment worker
+
+The optional S$1 watermark removal on the hosted demo uses a Cloudflare
+Worker (`payments/`). Its Stripe secret key is stored only as a Worker secret
+(`wrangler secret put STRIPE_SECRET_KEY`), never in `wrangler.toml`, the
+repository, the website build or GitHub. Use a restricted Stripe key if you
+prefer (Checkout Sessions: write). If the key may have leaked, roll it in the
+Stripe Dashboard and run `wrangler secret put` again. The worker answers only
+the origins in `ALLOWED_ORIGINS` and returns no Stripe error details.
+
 ## Known limitations
 
 - No built-in TLS; use a reverse proxy.

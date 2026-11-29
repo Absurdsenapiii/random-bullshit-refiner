@@ -54,27 +54,31 @@ function copyOcrAssets(outDir: string): Plugin {
 }
 
 // GitHub Pages cannot send security headers, so the demo carries its policy in a meta tag.
-// 'wasm-unsafe-eval' lets the OCR engine compile WebAssembly; nothing may load from other origins.
-const PAGES_CSP =
-  "default-src 'self'; script-src 'self' 'wasm-unsafe-eval' blob:; worker-src 'self' blob:; connect-src 'self' blob: data:; img-src 'self' data: blob:; style-src 'self'; font-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'";
-
-function pagesCsp(): Plugin {
+// 'wasm-unsafe-eval' lets the OCR engine compile WebAssembly. The only other origin the page
+// may contact is the optional payment worker (VITE_RBR_PAY_URL), which never receives résumé data.
+function pagesCsp(payUrl: string): Plugin {
+  const payOrigin = payUrl ? new URL(payUrl).origin : '';
+  const csp = `default-src 'self'; script-src 'self' 'wasm-unsafe-eval' blob:; worker-src 'self' blob:; connect-src 'self' blob: data:${payOrigin ? ` ${payOrigin}` : ''}; img-src 'self' data: blob:; style-src 'self'; font-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'`;
   return {
     name: 'rbr-pages-csp',
-    transformIndexHtml: (html) => html.replace('<meta charset="UTF-8" />', `<meta charset="UTF-8" />\n    <meta http-equiv="Content-Security-Policy" content="${PAGES_CSP}" />`),
+    transformIndexHtml: (html) => html.replace('<meta charset="UTF-8" />', `<meta charset="UTF-8" />\n    <meta http-equiv="Content-Security-Policy" content="${csp}" />`),
   };
 }
 
 export default defineConfig(({ mode }) => {
   const pages = mode === 'pages';
   const outDir = here(pages ? './dist/pages' : './dist/client');
+  // Payment worker URL (hosted demo only). Unset = no watermark and no payments.
+  const payUrl = pages ? (process.env.VITE_RBR_PAY_URL ?? '').trim() : '';
+  if (payUrl && !/^https:\/\//.test(payUrl) && !/^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?/.test(payUrl)) throw new Error('VITE_RBR_PAY_URL must be an https:// URL');
   return {
     root: here('./client'),
     base: pages ? '/random-bullshit-refiner/' : '/',
-    plugins: [react(), ...(pages ? [copyOcrAssets(outDir), pagesCsp()] : [])],
+    plugins: [react(), ...(pages ? [copyOcrAssets(outDir), pagesCsp(payUrl)] : [])],
     define: {
       // "1" only in the static demo build; the normal build drops the in-browser backend entirely.
       'import.meta.env.VITE_RBR_BROWSER': JSON.stringify(pages ? '1' : ''),
+      'import.meta.env.VITE_RBR_PAY_URL': JSON.stringify(payUrl),
     },
     build: {
       outDir,

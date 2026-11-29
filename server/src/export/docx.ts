@@ -1,7 +1,7 @@
 // DOCX export with the `docx` library. Uses Word's built-in heading and list
 // styles (which ATS parsers understand), a single column and no tables.
 
-import { Document, Packer, Paragraph, TextRun, HeadingLevel, AlignmentType, BorderStyle, LevelFormat } from 'docx';
+import { Document, Packer, Paragraph, TextRun, HeadingLevel, AlignmentType, BorderStyle, LevelFormat, Footer } from 'docx';
 import { parseDoclite, inlineSpans } from '../../../shared/doclite.ts';
 import type { GeneratedDocument, FormatStyle } from '../../../shared/types.ts';
 import { APP_VERSION } from '../../../shared/version.ts';
@@ -17,7 +17,7 @@ function runs(text: string, opts: { italics?: boolean; color?: string; size?: nu
 }
 
 /** Works in Node and in browsers; the server wraps the bytes in a Buffer. */
-export async function renderDocx(doc: GeneratedDocument, style: FormatStyle, paper: 'a4' | 'letter'): Promise<Uint8Array> {
+export async function renderDocx(doc: GeneratedDocument, style: FormatStyle, paper: 'a4' | 'letter', watermark = ''): Promise<Uint8Array> {
   const st = STYLES[style];
   const isLetter = doc.kind === 'cover_letter';
   const children: Paragraph[] = [];
@@ -81,7 +81,14 @@ export async function renderDocx(doc: GeneratedDocument, style: FormatStyle, pap
         },
       ],
     },
-    sections: [{ properties: { page: { size: page, margin: { top: st.margin, bottom: st.margin, left: st.margin, right: st.margin } } }, children }],
+    sections: [
+      {
+        properties: { page: { size: page, margin: { top: st.margin, bottom: st.margin, left: st.margin, right: st.margin } } },
+        // Hosted demo only: a small grey footer line.
+        footers: watermark ? { default: new Footer({ children: [new Paragraph({ alignment: AlignmentType.RIGHT, children: [new TextRun({ text: watermark, size: 14, color: 'A3A3A3' })] })] }) } : undefined,
+        children,
+      },
+    ],
   });
   return new Uint8Array(await Packer.toArrayBuffer(document));
 }

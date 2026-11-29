@@ -59,6 +59,17 @@ trusting household) on their own computer or private server.
 | T15 | Resource exhaustion (memory, CPU, cost) | Body limits, per-session upload and source caps, prompt size cap, OCR serialised with timeouts, rate limits on model calls, one model call per session at a time, session cap with eviction of empty unauthenticated sessions | `api.test.ts` limits |
 | T16 | Supply-chain compromise | Few runtime dependencies, exact versions in `package-lock.json` (initially resolved with a two-week publication-age cut-off); RBR needs no install scripts (the only one in the tree is tesseract.js's donation banner); nothing is loaded from a CDN at runtime | Manual review |
 
+## Hosted demo payments (watermark removal)
+
+| # | Threat | Mitigation | Test |
+| --- | --- | --- | --- |
+| P1 | Stripe secret key exposure | Key lives only in the Cloudflare Worker as a secret; the browser receives only a Checkout id and link; Stripe error bodies are not passed through | `payments.test.ts` |
+| P2 | Unlocking without paying | The worker confirms with Stripe that the session is paid, is in SGD and belongs to this product; made-up or foreign session ids do not unlock | `payments.test.ts` |
+| P3 | Other sites abusing the worker | CORS allowlist (`ALLOWED_ORIGINS`) on every route; preflight refused for other origins | `payments.test.ts` |
+| P4 | Phishing via a tampered checkout link | The browser opens only `https://checkout.stripe.com/` links | `payments.test.ts` |
+| P5 | Résumé data reaching the payment path | The payment calls carry no body data; the demo's CSP allows exactly one extra origin (the worker) | `static.test.ts` |
+| P6 | Someone removes the line by editing code | Accepted: RBR is open source; the watermark is a fair-play paywall, not DRM | n/a |
+
 ## Residual risks and non-goals
 
 - **Local attackers with the user's privileges** can read process memory, the

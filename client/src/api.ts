@@ -77,6 +77,13 @@ export interface OutboundPreview {
   notes: string[];
 }
 
+export interface WatermarkView {
+  enabled: boolean;
+  removed: boolean;
+  text: string;
+  price: string;
+}
+
 export interface ProjectSummary {
   id: string;
   name: string;
@@ -179,6 +186,10 @@ export const api = {
     const filename = /filename="([^"]+)"/.exec(disp)?.[1] ?? `document.${format}`;
     return { blob: await res.blob(), filename, warning: res.headers.get('x-rbr-export-warning') };
   },
+
+  watermark: () => call<WatermarkView>('GET', '/api/watermark'),
+  watermarkCheckout: () => call<WatermarkView & { url: string | null; id: string | null }>('POST', '/api/watermark/checkout', {}),
+  watermarkCheck: (id: string) => call<WatermarkView>('POST', '/api/watermark/check', { id }),
 
   projects: () => call<{ enabled: boolean; encrypted: boolean; retentionDays: number; projects: ProjectSummary[] }>('GET', '/api/projects'),
   saveProject: (name: string, id?: string) => call<ProjectSummary>('POST', '/api/projects', id ? { name, id } : { name }),

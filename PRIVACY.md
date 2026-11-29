@@ -91,6 +91,23 @@ placeholder for one appears, RBR flags it for you to remove.
 Redaction is pattern-based and can miss unusual formats. The consent dialog
 shows the exact redacted text so you can check before it is sent.
 
+## The hosted demo website and optional payment
+
+The demo at absurdsenapiii.github.io runs entirely in your browser tab:
+nothing you type or upload is sent anywhere, and nothing is saved.
+
+When payments are switched on for that site, exported documents carry a small
+"Refined by Buni Industries" line, which you can remove for S$1:
+
+- You pay on **Stripe's** own checkout page (card or **GrabPay**, which Stripe
+  processes with Grab). Stripe's privacy policy applies to what you enter there.
+- RBR's payment service (a small Cloudflare Worker) only creates the checkout
+  and later asks Stripe whether it was paid. It never receives your résumé,
+  name or contact details, and it never sees card or GrabPay details.
+- Your tab keeps the Stripe payment reference in `sessionStorage` so a reload
+  does not lose what you paid for. It disappears when you close the tab.
+- Self-hosted copies of RBR have no watermark and no payment code path.
+
 ## Your controls
 
 - **Review before sending:** edit or untick any extracted file; see the exact

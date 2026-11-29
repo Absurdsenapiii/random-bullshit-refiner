@@ -48,6 +48,11 @@ export function PrivacyPanel({ onClose }: { onClose: () => void }) {
                 <strong>Only in this browser tab's memory.</strong> This demo website is static: it has no server that receives your text or files. Text extraction, OCR, refinement, generation and export all run inside your browser. Nothing is saved, not even in browser storage; reloading or closing the tab erases it. Only your language-mode preference is remembered.
               </p>
               <p className="small muted">The website itself is served by GitHub Pages, which, like any web host, sees that your browser requested the page. It never sees what you type or upload.</p>
+              {session.features.watermark && (
+                <p className="small muted">
+                  If you pay S$1 to remove the watermark, you pay on Stripe's own page (card or GrabPay). RBR's payment service only creates the checkout and asks Stripe whether it was paid; it never receives your résumé or your payment details. This tab keeps the Stripe payment reference until you close it, so a reload does not lose what you paid for.
+                </p>
+              )}
             </section>
           ) : (
           <section>

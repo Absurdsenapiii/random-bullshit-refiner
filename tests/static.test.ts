@@ -26,7 +26,9 @@ test('the client only ever calls its own server', () => {
   for (const f of clientSrc) {
     const src = readFileSync(f, 'utf8');
     for (const m of src.matchAll(/fetch\(\s*([^,)]+)/g)) {
-      assert.match(m[1].trim(), /^['"`]\/api\/|^path$/, `${f}: fetch target must be a same-origin /api path, got ${m[1]}`);
+      // The one exception: the hosted demo's backend asks the optional payment worker (never with résumé data).
+      const paymentCall = f.endsWith(join('browser', 'backend.ts')) && m[1].trim() === '`${payUrl}${path}`';
+      if (!paymentCall) assert.match(m[1].trim(), /^['"`]\/api\/|^path$/, `${f}: fetch target must be a same-origin /api path, got ${m[1]}`);
     }
     assert.ok(!/XMLHttpRequest|navigator\.sendBeacon|new WebSocket|EventSource/.test(src), `${f}: unexpected network API`);
   }
@@ -35,8 +37,11 @@ test('the client only ever calls its own server', () => {
 test('the client stores nothing sensitive in the browser', () => {
   for (const f of clientSrc) {
     const src = readFileSync(f, 'utf8');
-    for (const m of src.matchAll(/(localStorage|sessionStorage)\.(setItem|getItem)\(\s*['"]([^'"]+)/g)) {
-      assert.equal(m[3], 'rbr.professional', `${f}: only the language preference may be stored, found ${m[3]}`);
+    for (const m of src.matchAll(/(localStorage|sessionStorage)\.(setItem|getItem)\(\s*([^,)]+)/g)) {
+      const key = m[3].trim();
+      // Allowed: the language preference, and (tab-scoped) the Stripe session id of a payment made in this tab.
+      const ok = key === "'rbr.professional'" || (m[1] === 'sessionStorage' && key === "'rbr.paid'");
+      assert.ok(ok, `${f}: only the language preference (and a payment reference in sessionStorage) may be stored, found ${m[1]}.${m[2]}(${key})`);
     }
     assert.ok(!/indexedDB|document\.cookie/.test(src), `${f}: no other browser storage`);
     assert.ok(!/dangerouslySetInnerHTML|innerHTML\s*=|outerHTML|insertAdjacentHTML|eval\(|new Function\(/.test(src), `${f}: no HTML/script injection sinks`);

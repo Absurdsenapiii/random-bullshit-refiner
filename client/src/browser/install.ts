@@ -6,7 +6,7 @@ import { Buffer as BufferPolyfill } from 'buffer';
 export async function installBrowserBackend(): Promise<void> {
   // The upload checks use Node's Buffer API; the polyfill provides it in the browser.
   (globalThis as { Buffer?: unknown }).Buffer ??= BufferPolyfill;
-  const { handleApi } = await import('./backend.ts');
+  const { handleApi, restorePaidState } = await import('./backend.ts');
   const realFetch = window.fetch.bind(window);
 
   window.fetch = async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
@@ -23,4 +23,6 @@ export async function installBrowserBackend(): Promise<void> {
     else if (ArrayBuffer.isView(body)) raw = new Uint8Array(body.buffer, body.byteOffset, body.byteLength);
     return handleApi(method, url.pathname, headers, raw);
   };
+  // A payment made earlier in this tab survives a reload; don't hold up the page for it.
+  void restorePaidState();
 }

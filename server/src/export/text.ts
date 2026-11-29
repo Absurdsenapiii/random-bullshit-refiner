@@ -4,22 +4,26 @@ import { docliteToMarkdown, docliteToText, escapeMd } from '../../../shared/docl
 import type { GeneratedDocument, CandidateProfile, ContactDetails, ProfileEntry } from '../../../shared/types.ts';
 import { APP_VERSION } from '../../../shared/version.ts';
 
-export function toMarkdown(doc: GeneratedDocument): string {
+// `watermark` is only ever passed by the hosted demo; self-hosted exports are clean.
+
+export function toMarkdown(doc: GeneratedDocument, watermark = ''): string {
   const parts: string[] = [];
   for (const s of doc.sections) {
     // Headings can come from the model: one line, escaped like everything else.
     if (s.heading) parts.push(`## ${escapeMd(s.heading.replace(/\s+/g, ' ').trim())}`);
     parts.push(docliteToMarkdown(s.content));
   }
+  if (watermark) parts.push(`*${escapeMd(watermark)}*`);
   return parts.join('\n\n').replace(/\n{3,}/g, '\n\n').trim() + '\n';
 }
 
-export function toPlainText(doc: GeneratedDocument): string {
+export function toPlainText(doc: GeneratedDocument, watermark = ''): string {
   const parts: string[] = [];
   for (const s of doc.sections) {
     if (s.heading) parts.push(`${s.heading.toUpperCase()}\n${'-'.repeat(Math.min(60, s.heading.length))}`);
     parts.push(docliteToText(s.content));
   }
+  if (watermark) parts.push(watermark);
   return parts.join('\n\n').replace(/\n{3,}/g, '\n\n').trim() + '\n';
 }
 
@@ -66,10 +70,11 @@ export function toJsonResume(profile: CandidateProfile | null, contact: ContactD
   };
 }
 
-export function toJson(doc: GeneratedDocument, profile: CandidateProfile | null, contact: ContactDetails): string {
+export function toJson(doc: GeneratedDocument, profile: CandidateProfile | null, contact: ContactDetails, watermark = ''): string {
   const summary = doc.sections.find((s) => s.kind === 'summary')?.content ?? '';
   const payload = {
     format: 'rbr-document/1',
+    ...(watermark ? { watermark } : {}),
     generator: `Random Bullshit Refiner ${APP_VERSION}`,
     exportedAt: new Date().toISOString(),
     document: {

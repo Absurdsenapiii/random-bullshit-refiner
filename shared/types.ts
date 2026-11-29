@@ -317,6 +317,8 @@ export interface SessionInfo {
     maxUploadMb: number;
     /** True on the static GitHub Pages demo, where everything runs inside the browser tab. */
     browserDemo?: boolean;
+    /** Hosted demo with payments configured: exports carry a removable watermark. */
+    watermark?: boolean;
   };
 }
 
