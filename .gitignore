@@ -1,0 +1,41 @@
+# Dependencies and build output
+node_modules/
+dist/
+*.tsbuildinfo
+.vite/
+
+# Secrets and local configuration: never commit
+.env
+.env.*
+!.env.example
+secrets/
+*.key
+*.pem
+*.p12
+*.pfx
+
+# Local data (saved projects, stored keys) if RBR_DATA_DIR points here
+data/
+*.sqlite
+*.sqlite-journal
+*.sqlite-wal
+*.sqlite-shm
+*.db
+
+# Personal documents people may drop into the repo while testing
+uploads/
+exports/
+*.local.*
+
+# Tooling and OS noise
+coverage/
+.nyc_output/
+*.log
+npm-debug.log*
+.DS_Store
+Thumbs.db
+desktop.ini
+.idea/
+.vscode/*
+!.vscode/extensions.json
+.claude/

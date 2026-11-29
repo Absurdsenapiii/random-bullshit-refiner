@@ -1,0 +1,57 @@
+# Random Bullshit Refiner with Docker Compose.
+#   docker compose up -d --build      then open http://localhost:8484
+#
+# Put provider keys in a .env file next to this file (see .env.example), or
+# use Docker secrets (bottom of this file). Never commit .env or secrets/.
+
+services:
+  rbr:
+    build: .
+    image: random-bullshit-refiner:1.0.0
+    restart: unless-stopped
+    ports:
+      # Localhost only. Do NOT change this to "8484:8484" (all interfaces)
+      # unless you also set RBR_ACCESS_TOKEN, remove RBR_TRUST_CONTAINER_NETWORK
+      # and put RBR behind HTTPS. See SECURITY.md.
+      - "127.0.0.1:8484:8484"
+    environment:
+      RBR_TRUST_CONTAINER_NETWORK: "true"
+      # Ollama running on the host machine:
+      RBR_OLLAMA_ENDPOINTS: "${RBR_OLLAMA_ENDPOINTS:-http://host.docker.internal:11434}"
+      RBR_COMPAT_ENDPOINTS: "${RBR_COMPAT_ENDPOINTS:-}"
+      RBR_DEFAULT_PROVIDER: "${RBR_DEFAULT_PROVIDER:-}"
+      RBR_DEFAULT_MODEL: "${RBR_DEFAULT_MODEL:-}"
+      ANTHROPIC_API_KEY: "${ANTHROPIC_API_KEY:-}"
+      OPENAI_API_KEY: "${OPENAI_API_KEY:-}"
+      GEMINI_API_KEY: "${GEMINI_API_KEY:-}"
+      RBR_COMPAT_API_KEY: "${RBR_COMPAT_API_KEY:-}"
+      RBR_MASTER_KEY: "${RBR_MASTER_KEY:-}"
+      RBR_PROJECT_RETENTION_DAYS: "${RBR_PROJECT_RETENTION_DAYS:-30}"
+      RBR_LOG_LEVEL: "${RBR_LOG_LEVEL:-warn}"
+      # Using Docker secrets instead of environment variables:
+      # RBR_MASTER_KEY_FILE: /run/secrets/rbr_master_key
+      # ANTHROPIC_API_KEY_FILE: /run/secrets/anthropic_api_key
+    # secrets:
+    #   - rbr_master_key
+    #   - anthropic_api_key
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - rbr-data:/data
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 1g
+
+volumes:
+  rbr-data:
+
+# secrets:
+#   rbr_master_key:
+#     file: ./secrets/rbr_master_key      # contains the output of: npm run keygen
+#   anthropic_api_key:
+#     file: ./secrets/anthropic_api_key
