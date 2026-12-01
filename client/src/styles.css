@@ -1479,6 +1479,12 @@ textarea.dump {
 .wm-box p {
   margin: 0;
 }
+.btn.is-locked {
+  opacity: 0.72;
+}
+.btn.is-locked:hover {
+  opacity: 1;
+}
 .qr-pay {
   display: flex;
   flex-wrap: wrap;

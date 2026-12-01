@@ -85,6 +85,8 @@ export interface WatermarkView {
   removed: boolean;
   text: string;
   price: string;
+  /** Formats that download before paying (the rest unlock with the payment). */
+  freeFormats: string[];
   /** Ways to pay that are switched on, preferred first. The worker's are missing while it is unreachable. */
   methods: PayMethod[];
   /** Payee name the visitor's app shows for the QR. */

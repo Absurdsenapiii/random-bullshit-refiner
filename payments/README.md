@@ -1,9 +1,11 @@
 # S$1 watermark removal (hosted demo only)
 
-The hosted demo at https://absurdsenapiii.github.io/random-bullshit-refiner/
-adds a small grey line, **"Refined by Buni Industries"**, to exported
-documents. Visitors remove it for **S$1**. Self-hosted copies of RBR never
-show the watermark.
+On the hosted demo at https://absurdsenapiii.github.io/random-bullshit-refiner/
+the free download is a **PDF** with a small grey line, **"Refined by Buni
+Industries"**. For **S$1** visitors remove the line and unlock **DOCX,
+Markdown, Text, JSON and Copy**. Those formats stay locked before paying
+because a line in an editable file takes one keystroke to delete. Self-hosted
+copies of RBR never show the watermark or lock any format.
 
 There are two ways to take the S$1. They can run side by side.
 

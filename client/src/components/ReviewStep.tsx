@@ -1,6 +1,6 @@
 // Stage D + E: generate, review, edit and export.
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from '../api.ts';
 import type { PayMethod, WatermarkView } from '../api.ts';
 import { useApp } from '../state.tsx';
@@ -98,6 +98,14 @@ export function ReviewStep({ back }: { back: () => void }) {
   const [wm, setWm] = useState<WatermarkView | null>(null);
   const [paying, setPaying] = useState<{ id: string; url: string; method: PayMethod } | null>(null);
   const [showQr, setShowQr] = useState(false);
+  const wmBox = useRef<HTMLDivElement>(null);
+  // Before paying, the hosted demo downloads PDF only; the other formats unlock with the payment.
+  const locked = session.features.watermark && !wm?.removed;
+  const isFree = (format: string) => !locked || (wm?.freeFormats ?? ['pdf']).includes(format);
+  const askToUnlock = (label: string) => {
+    toast('info', `${label} unlocks with ${wm?.price ?? 'S$1'}. The free download is PDF.`);
+    wmBox.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  };
   useEffect(() => {
     if (session.features.watermark) api.watermark().then(setWm).catch(() => undefined);
   }, [session.features.watermark]);
@@ -106,7 +114,7 @@ export function ReviewStep({ back }: { back: () => void }) {
     try {
       setWm(await api.watermarkQrPaid());
       setShowQr(false);
-      toast('ok', 'Watermark removed for this session. Thank you for supporting RBR!');
+      toast('ok', 'Watermark removed and every format unlocked for this session. Thank you for supporting RBR!');
     } catch (e) {
       reportError(e);
     }
@@ -119,7 +127,7 @@ export function ReviewStep({ back }: { back: () => void }) {
       setWm(v);
       if (v.removed) {
         setPaying(null);
-        toast('ok', 'Watermark removed for this session. Thank you for supporting RBR!');
+        toast('ok', 'Watermark removed and every format unlocked for this session. Thank you for supporting RBR!');
       }
     } catch {
       /* keep waiting; a network blip should not cancel a payment in progress */
@@ -300,23 +308,35 @@ export function ReviewStep({ back }: { back: () => void }) {
                   <I.download /> Export
                 </h3>
                 <div className="export-grid">
-                  {FORMATS.map(([f, label]) => (
-                    <Button key={f} busy={exporting === f} onClick={() => void doExport(f)}>
-                      {label}
+                  {FORMATS.map(([f, label]) =>
+                    isFree(f) ? (
+                      <Button key={f} busy={exporting === f} onClick={() => void doExport(f)}>
+                        {label}
+                      </Button>
+                    ) : (
+                      <Button key={f} className="is-locked" onClick={() => askToUnlock(label)} icon={<I.lock />} aria-label={`${label}, unlocks with ${wm?.price ?? 'S$1'}`}>
+                        {label}
+                      </Button>
+                    ),
+                  )}
+                  {locked ? (
+                    <Button className="is-locked" onClick={() => askToUnlock('Copy')} icon={<I.lock />} aria-label={`Copy, unlocks with ${wm?.price ?? 'S$1'}`}>
+                      Copy
                     </Button>
-                  ))}
-                  <Button onClick={() => void copyText()} icon={<I.copy />}>
-                    Copy
-                  </Button>
+                  ) : (
+                    <Button onClick={() => void copyText()} icon={<I.copy />}>
+                      Copy
+                    </Button>
+                  )}
                 </div>
                 <p className="muted small">
                   Files are generated {session.features.browserDemo ? 'inside this browser tab' : 'on your RBR server'}. ATS-friendly layout, but no software can guarantee every applicant tracking system will parse it perfectly.
                 </p>
                 {wm?.enabled && (
-                  <div className="wm-box">
+                  <div className="wm-box" ref={wmBox}>
                     {wm.removed ? (
                       <p className="ok-text small">
-                        <I.check /> Watermark removed for this session. Thank you for supporting RBR!
+                        <I.check /> Watermark removed and every format unlocked for this session. Thank you for supporting RBR!
                       </p>
                     ) : paying ? (
                       <>
@@ -374,7 +394,7 @@ export function ReviewStep({ back }: { back: () => void }) {
                     ) : (
                       <>
                         <p className="small">
-                          Exports include a small "{wm.text}" line at the bottom. Remove it for {wm.price}.
+                          The free download is a PDF with a small "{wm.text}" line at the bottom. Pay {wm.price} to remove the line and unlock DOCX, Markdown, Text, JSON and Copy.
                         </p>
                         {wm.methods.length === 0 ? (
                           <p className="muted small">Payments are unavailable right now. Try again in a little while.</p>

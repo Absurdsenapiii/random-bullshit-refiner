@@ -417,30 +417,44 @@ async function api(method: string, path: string, body?: unknown) {
 
 const exportText = async (format: string) => {
   const r = await api('POST', '/api/export', { kind: 'resume', format });
+  assert.equal(r.status, 200, `${format} downloads`);
+  if (format === 'pdf') return (await extractPdf(r.bytes)).text;
   return format === 'docx' ? strFromU8(unzipSync(r.bytes)['word/footer1.xml'] ?? new Uint8Array()) : new TextDecoder().decode(r.bytes);
 };
+/** Formats that only download after paying: a line in these takes one keystroke to delete. */
+const PAID_FORMATS = ['md', 'txt', 'json', 'docx'];
+const ALL_FORMATS = ['pdf', ...PAID_FORMATS];
 
-test('demo: no payment endpoint means no watermark at all', async () => {
+async function assertFreeTierLocked() {
+  assert.match(await exportText('pdf'), /Refined by Buni Industries/, 'the free PDF carries the line');
+  for (const f of PAID_FORMATS) {
+    const r = await api('POST', '/api/export', { kind: 'resume', format: f });
+    assert.equal(r.status, 402, `${f} is locked before payment`);
+    assert.equal(r.json.error.code, 'pay_to_unlock');
+  }
+}
+
+test('demo: no payment endpoint means no watermark and no locked formats', async () => {
   backend.setPaymentEndpoint('');
   assert.equal((await api('GET', '/api/session')).json.features.watermark, false);
   assert.equal((await api('GET', '/api/watermark')).json.enabled, false);
   await api('PATCH', '/api/workspace', { dumpText: readFileSync(fileURLToPath(new URL('../examples/candidate-riley-notes.txt', import.meta.url)), 'utf8'), contact: { name: 'Riley Morgan', email: '', phone: '', location: '', links: '' } });
   await api('POST', '/api/refine');
   await api('POST', '/api/generate', { documents: 'resume' });
-  assert.doesNotMatch(await exportText('md'), /Refined by Buni/);
+  for (const f of ALL_FORMATS) assert.doesNotMatch(await exportText(f), /Refined by Buni/, `${f} is clean and downloads`);
 });
 
-test('demo: GrabPay removes the watermark once Grab confirms the S$1 charge', async () => {
+test('demo: GrabPay removes the watermark and unlocks every format once Grab confirms the S$1 charge', async () => {
   backend.setPaymentEndpoint(workerUrl);
   assert.equal((await api('GET', '/api/session')).json.features.watermark, true);
-  assert.deepEqual((await api('GET', '/api/watermark')).json, { enabled: true, removed: false, text: 'Refined by Buni Industries', price: 'S$1', methods: ['grab', 'stripe'] });
-  for (const f of ['md', 'txt', 'json', 'docx']) assert.match(await exportText(f), /Refined by Buni Industries/, `${f} is watermarked before payment`);
+  assert.deepEqual((await api('GET', '/api/watermark')).json, { enabled: true, removed: false, text: 'Refined by Buni Industries', price: 'S$1', freeFormats: ['pdf'], methods: ['grab', 'stripe'] });
+  await assertFreeTierLocked();
 
   const co = (await api('POST', '/api/watermark/checkout', { method: 'grab' })).json;
   assert.equal(co.method, 'grab');
   assert.ok(String(co.url).startsWith(STAGING_CONSENT), co.url);
   assert.equal((await api('POST', '/api/watermark/check', { id: co.id })).json.removed, false, 'not paid yet');
-  assert.match(await exportText('md'), /Refined by Buni Industries/);
+  await assertFreeTierLocked();
   assert.equal((await api('POST', '/api/watermark/check', { id: 'javascript:alert(1)' })).status, 400);
   assert.equal((await api('POST', '/api/watermark/check', { id: 'Q'.repeat(32) })).status, 502, 'a made-up reference unlocks nothing');
 
@@ -450,7 +464,7 @@ test('demo: GrabPay removes the watermark once Grab confirms the S$1 charge', as
   const after = (await api('POST', '/api/watermark/check', { id: co.id })).json;
   assert.equal(after.removed, true);
   assert.deepEqual(after.methods, [], 'no more pay buttons once paid');
-  for (const f of ['md', 'txt', 'json', 'docx']) assert.doesNotMatch(await exportText(f), /Refined by Buni/, `${f} is clean after payment`);
+  for (const f of ALL_FORMATS) assert.doesNotMatch(await exportText(f), /Refined by Buni/, `${f} downloads clean after payment`);
   // Purging your data does not take back what you paid for.
   await api('POST', '/api/purge', { scope: 'session' });
   assert.equal((await api('GET', '/api/watermark')).json.removed, true);
@@ -485,13 +499,14 @@ test('demo: scan-to-pay QR shows the watermark, unlocks on "I\'ve paid", and sur
       removed: false,
       text: 'Refined by Buni Industries',
       price: 'S$1',
+      freeFormats: ['pdf'],
       methods: ['qr'],
       qrPayee: 'Central Grading Bank Of Singapore - Suntec',
     });
     await api('PATCH', '/api/workspace', { dumpText: readFileSync(fileURLToPath(new URL('../examples/candidate-riley-notes.txt', import.meta.url)), 'utf8'), contact: { name: 'Riley Morgan', email: '', phone: '', location: '', links: '' } });
     await api('POST', '/api/refine');
     await api('POST', '/api/generate', { documents: 'resume' });
-    for (const f of ['md', 'txt', 'json', 'docx']) assert.match(await exportText(f), /Refined by Buni Industries/, `${f} is watermarked before payment`);
+    await assertFreeTierLocked();
     // No automatic checkout exists in QR-only mode.
     assert.equal((await api('POST', '/api/watermark/checkout', { method: 'qr' })).status, 404);
 
@@ -499,7 +514,7 @@ test('demo: scan-to-pay QR shows the watermark, unlocks on "I\'ve paid", and sur
     assert.equal(v.removed, true);
     assert.deepEqual(v.methods, []);
     assert.equal(store.get('rbr.paid'), 'qr', 'only a marker is kept, nothing about the payment');
-    for (const f of ['md', 'txt', 'json', 'docx']) assert.doesNotMatch(await exportText(f), /Refined by Buni/, `${f} is clean after "I've paid"`);
+    for (const f of ALL_FORMATS) assert.doesNotMatch(await exportText(f), /Refined by Buni/, `${f} downloads clean after "I've paid"`);
 
     // A reload (fresh backend state) restores the unlock from this tab's session storage.
     backend.setPaymentQr(true);

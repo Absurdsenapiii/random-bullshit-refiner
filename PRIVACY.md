@@ -96,8 +96,9 @@ shows the exact redacted text so you can check before it is sent.
 The demo at absurdsenapiii.github.io runs entirely in your browser tab:
 nothing you type or upload is sent anywhere, and nothing is saved.
 
-When payments are switched on for that site, exported documents carry a small
-"Refined by Buni Industries" line, which you can remove for S$1:
+When payments are switched on for that site, the free download is a PDF with a
+small "Refined by Buni Industries" line. For S$1 you can remove the line and
+unlock the other formats (DOCX, Markdown, Text, JSON and Copy):
 
 - **By QR:** you scan the site's GrabPay/PayNow QR code with your own Grab,
   PayLah! or banking app and pay there. The website is not involved in that

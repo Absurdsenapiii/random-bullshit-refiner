@@ -92,11 +92,11 @@ const INSTALL_HINT = 'The browser demo only includes the offline demo rules. Ins
 
 // ---------------------------------------------------------------- watermark + payment (hosted demo only)
 //
-// When the site is built with VITE_RBR_PAY_URL (the payment worker), exports
-// carry a small "Refined by Buni Industries" line that a S$1 payment removes
-// for the rest of this tab's session: GrabPay directly with Grab, or a card
-// through Stripe, whichever the worker has switched on. Without that setting
-// there is no watermark at all. Removal happens in this tab, so it is a
+// When the site is built with VITE_RBR_PAY_URL (the payment worker) or the
+// scan-to-pay QR, free exports are PDF only and carry a small "Refined by Buni
+// Industries" line. A S$1 payment removes the line and unlocks every format for
+// the rest of this tab's session. Without either setting there is no watermark
+// and no lock at all. Removal happens in this tab, so it is a
 // fair-play paywall, not DRM: RBR is open source and self-hosted copies are
 // always clean.
 
@@ -144,6 +144,10 @@ export function setPaymentQr(on: boolean) {
 
 const paymentsOn = () => Boolean(payUrl) || payQr;
 const watermarkFor = () => (paymentsOn() && !watermarkRemoved ? WATERMARK : '');
+// Before paying, exports are PDF only: a line in a DOCX, Markdown, text or JSON
+// file takes one keystroke to delete. Paying unlocks every format, without the line.
+const FREE_FORMATS: readonly string[] = ['pdf'];
+const formatLocked = (format: string) => paymentsOn() && !watermarkRemoved && !FREE_FORMATS.includes(format);
 
 function rememberPaid(id: string) {
   try {
@@ -208,7 +212,7 @@ async function loadPayMethods(): Promise<PayMethod[]> {
 
 async function watermarkView() {
   const methods: PayMethod[] = watermarkRemoved ? [] : [...(await loadPayMethods()), ...(payQr ? (['qr'] as const) : [])];
-  return { enabled: paymentsOn(), removed: watermarkRemoved, text: WATERMARK, price: PRICE_LABEL, methods, ...(payQr ? { qrPayee: QR_PAYEE } : {}) };
+  return { enabled: paymentsOn(), removed: watermarkRemoved, text: WATERMARK, price: PRICE_LABEL, freeFormats: [...FREE_FORMATS], methods, ...(payQr ? { qrPayee: QR_PAYEE } : {}) };
 }
 
 // ---------------------------------------------------------------- heavy features, loaded on demand
@@ -243,7 +247,9 @@ async function readPdf(bytes: Uint8Array) {
 let pdfkitReady: Promise<PdfCtor> | null = null;
 function loadPdfKit(): Promise<PdfCtor> {
   pdfkitReady ??= (async () => {
-    const mod = (await import('pdfkit')) as unknown as { PDFDocument?: PdfCtor; default?: PdfCtor; registerStdFonts: (...fonts: unknown[]) => void };
+    const mod = (await import('pdfkit')) as unknown as { PDFDocument?: PdfCtor; default?: PdfCtor; registerStdFonts?: (...fonts: unknown[]) => void };
+    // The browser build needs the standard fonts handed over; under Node (tests) pdfkit reads them from disk itself.
+    if (typeof mod.registerStdFonts !== 'function') return (mod.PDFDocument ?? mod.default)!;
     const fonts = await Promise.all([
       import('pdfkit/standard-fonts/Helvetica'),
       import('pdfkit/standard-fonts/HelveticaBold'),
@@ -331,6 +337,7 @@ async function exportDoc(raw: unknown): Promise<Response> {
   const body = V.ExportZ.parse(raw);
   const doc = s.workspace.documents[body.kind];
   if (!doc) throw new HttpError(404, 'no_document', 'Generate that document first.');
+  if (formatLocked(body.format)) throw new HttpError(402, 'pay_to_unlock', `The free download is PDF. Pay ${PRICE_LABEL} to unlock DOCX, Markdown, Text and JSON, without the watermark.`);
   const style = body.style ?? s.workspace.options.style;
   const paper = body.paper ?? s.workspace.options.paper;
   const base = `${(s.workspace.contact.name || 'RBR').replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'RBR'}-${body.kind === 'resume' ? 'Resume' : 'Cover-Letter'}`;
