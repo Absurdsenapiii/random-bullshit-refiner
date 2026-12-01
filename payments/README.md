@@ -9,13 +9,21 @@ copies of RBR never show the watermark or lock any format.
 
 There are two ways to take the S$1. They can run side by side.
 
-| | Scan-to-pay QR (**on now**) | Automatic checkout (needs setup) |
+| | Automatic checkout (**on now: Stripe**) | Scan-to-pay QR (off) |
 | --- | --- | --- |
-| How visitors pay | Scan your Grab merchant QR with **Grab, PayLah! or any banking app (PayNow)**, type S$1 | **GrabPay** on Grab's page (One-time Charge API) and/or **card, PayNow…** on Stripe Checkout |
-| Unlock | Visitor presses **I've paid** (on trust: a static QR cannot tell the site anything) | Automatic, once Grab or Stripe confirms |
-| Setup | None | Cloudflare Worker + Grab online-payment credentials and/or a Stripe key (below) |
+| How visitors pay | On **Stripe Checkout**: scan a **PayNow** QR with PayLah! or any banking app, **GrabPay**, or a card (whatever the Stripe Dashboard has on). GrabPay direct with Grab can be added (One-time Charge API) | Scan your Grab merchant QR with **Grab, PayLah! or any banking app (PayNow)**, type S$1 |
+| Unlock | Automatic, once Stripe (or Grab) confirms the payment | Visitor presses **I've paid** (on trust: a static QR cannot tell the site anything, so anyone could press it) |
+| Setup | Cloudflare Worker + a Stripe key and/or Grab online-payment credentials (below) | None |
 
-## Scan-to-pay QR (on now)
+Live setup (2026-12-02): worker `https://rbr-payments.buni-industries.workers.dev`
+with a Stripe restricted key; Stripe Dashboard has Cards, PayNow, GrabPay and
+Apple Pay on; repository variables `RBR_PAY_URL` = the worker and
+`RBR_PAY_QR` = `off`.
+
+## Scan-to-pay QR (off)
+
+Switched off because it can't verify payments. To bring it back (for example
+alongside Stripe), set `RBR_PAY_QR` to `on`.
 
 The site shows your **Grab merchant SGQR** (GrabPay + PayNow, payee *Central
 Grading Bank Of Singapore - Suntec*). Payments go from the visitor's app
@@ -49,8 +57,7 @@ own page and the site unlocks by itself:
 
 Each way to pay switches on by itself once its secrets are set, so you can run
 Grab only, Stripe only, or both. Visitors pay in a new tab; their work stays in
-the original tab, which unlocks by itself once Grab or Stripe confirms. Until
-you finish the steps below, only the QR is offered.
+the original tab, which unlocks by itself once Grab or Stripe confirms.
 
 ## How it works
 

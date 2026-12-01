@@ -100,13 +100,13 @@ When payments are switched on for that site, the free download is a PDF with a
 small "Refined by Buni Industries" line. For S$1 you can remove the line and
 unlock the other formats (DOCX, Markdown, Text, JSON and Copy):
 
-- **By QR:** you scan the site's GrabPay/PayNow QR code with your own Grab,
-  PayLah! or banking app and pay there. The website is not involved in that
-  payment at all and learns nothing about it; pressing *I've paid* removes the
-  line (on trust), and the tab only remembers that you pressed it.
-- **On a payment page (if offered):** you pay on **Grab's** own page (GrabPay) or **Stripe's** own checkout page
-  (card, PayNow and similar). Their privacy policies apply to what you enter
-  there.
+- **On a payment page:** you pay on **Stripe's** own checkout page (PayNow,
+  GrabPay, card and similar) or, if offered, **Grab's** own page. Their privacy
+  policies apply to what you enter there.
+- **By QR (if offered):** you scan the site's GrabPay/PayNow QR code with your
+  own Grab, PayLah! or banking app and pay there. The website is not involved
+  in that payment at all and learns nothing about it; pressing *I've paid*
+  removes the line (on trust), and the tab only remembers that you pressed it.
 - RBR's payment service (a small Cloudflare Worker) only starts the payment
   and later asks Grab or Stripe whether it went through. It never receives
   your résumé, name or contact details, and it never sees wallet or card

@@ -5,7 +5,7 @@
 
 **[▶ Try it in your browser](https://absurdsenapiii.github.io/random-bullshit-refiner/)**: no install, no account. The demo runs entirely inside your browser tab (nothing is uploaded or saved) using the offline demo rules. Install RBR for AI writing with your own keys or a local model.
 
-On the hosted demo, the free download is a PDF with a small "Refined by Buni Industries" line. S$1 removes the line and unlocks DOCX, Markdown, Text, JSON and Copy; visitors pay by scanning a GrabPay/PayNow QR with Grab, PayLah! or any banking app (automatic GrabPay or card checkout can be added). Self-hosted copies never have the line or the lock. Details: [payments/README.md](payments/README.md).
+On the hosted demo, the free download is a PDF with a small "Refined by Buni Industries" line. S$1 removes the line and unlocks DOCX, Markdown, Text, JSON and Copy; visitors pay on Stripe's checkout with PayNow (PayLah! or any banking app), GrabPay or a card, and the page unlocks by itself once Stripe confirms. Self-hosted copies never have the line or the lock. Details: [payments/README.md](payments/README.md).
 
 RBR turns messy, unstructured information about your life and work into
 truthful, tailored résumés and cover letters. Dump everything you have

@@ -50,7 +50,7 @@ export function PrivacyPanel({ onClose }: { onClose: () => void }) {
               <p className="small muted">The website itself is served by GitHub Pages, which, like any web host, sees that your browser requested the page. It never sees what you type or upload.</p>
               {session.features.watermark && (
                 <p className="small muted">
-                  If you pay S$1 to remove the watermark (and unlock the formats other than PDF) by scanning the QR code, the payment happens entirely in your Grab, PayLah! or banking app; this page never learns anything about it. If the site offers paying on Grab's or Stripe's own page instead, RBR's payment service only starts the payment and asks Grab or Stripe whether it went through; it never receives your résumé or your wallet or card details. This tab remembers that you paid until you close it, so a reload does not lose what you paid for.
+                  If you pay S$1 to remove the watermark (and unlock the formats other than PDF), you pay on Stripe's or Grab's own page: RBR's payment service only starts the payment and asks Stripe or Grab whether it went through; it never receives your résumé or your wallet or card details. If the site offers a QR code to scan instead, that payment happens entirely in your Grab, PayLah! or banking app and this page never learns anything about it. This tab remembers that you paid until you close it, so a reload does not lose what you paid for.
                 </p>
               )}
             </section>

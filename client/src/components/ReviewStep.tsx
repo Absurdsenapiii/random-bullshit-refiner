@@ -418,12 +418,16 @@ export function ReviewStep({ back }: { back: () => void }) {
                                   )}
                                   {hasStripe && (
                                     <Button variant={hasGrab || hasQr ? 'ghost' : undefined} onClick={() => void startPayment('stripe')} icon={hasGrab || hasQr ? undefined : <I.sparkle />}>
-                                      {hasQr ? 'Pay by card' : hasGrab ? 'Card, PayNow and more' : `Remove it for ${wm.price}`}
+                                      {hasQr ? 'Pay by card' : hasGrab ? 'Card, PayNow and more' : `Pay ${wm.price}`}
                                     </Button>
                                   )}
                                 </div>
                                 {hasQr && !hasGrab && <p className="muted small">GrabPay, PayLah! or any banking app with PayNow.</p>}
-                                {(hasGrab || hasStripe) && (
+                                {hasStripe && !hasGrab && !hasQr ? (
+                                  <p className="muted small">
+                                    Pay on Stripe's secure checkout, in a new tab: scan the PayNow QR with PayLah! or your bank's app, or use GrabPay or a card. This page unlocks by itself once the payment goes through. Your résumé never leaves this tab.
+                                  </p>
+                                ) : (hasGrab || hasStripe) && (
                                   <p className="muted small">
                                     {hasGrab ? "GrabPay is paid on Grab's own page" : "Cards are paid on Stripe's own page"}
                                     {hasStripe && hasGrab ? ", card and PayNow on Stripe's" : ''}, in a new tab. Your résumé never leaves this tab; the payment service only learns that a payment was made.
